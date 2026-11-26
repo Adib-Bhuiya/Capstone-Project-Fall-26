@@ -1,6 +1,12 @@
 #include <stdio.h>
+#include <stddef.h>
+#include <stdlib.h>
+#include <time.h>
+
 
 /* Function prototypes */
+void registerCustomer(void);
+void loginUser(void);
 void showMessage();
 int readInteger(const char *prompt, int min, int max);
 int initializeDatabase();
@@ -16,6 +22,7 @@ void showMainMenu()
 
 int main()
 {
+    srand((unsigned int)time(NULL));
     int choice;
 
     /* Initialize database */
@@ -44,11 +51,11 @@ int main()
         switch (choice)
         {
             case 1:
-                printf("\nLogin functionality coming soon.\n");
+                loginUser();
                 break;
 
             case 2:
-                printf("\nRegistration functionality coming soon.\n");
+                registerCustomer();
                 break;
 
             case 3:

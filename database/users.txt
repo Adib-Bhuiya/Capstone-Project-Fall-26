@@ -1,0 +1,2 @@
+1001|Adib Hossain|adib@gmail.com|pass123|01700000000|CUSTOMER|ACTIVE|Rahim|Football|Blue
+1002|rakib|rakib@gmail.com|123456|01600000000|CUSTOMER|ACTIVE|adib|football|white
