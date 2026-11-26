@@ -1,7 +1,6 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
-#include <time.h>
 
 int getUserByEmail(
     const char *email,
@@ -21,7 +20,6 @@ int getUserByEmail(
     char *favouriteColor,
     size_t favouriteColorSize);
 
-/* Function prototypes */
 int readString(const char *prompt, char *output, int size);
 
 int saveUser(
@@ -31,6 +29,12 @@ int saveUser(
     const char *phone,
     const char *role,
     const char *status,
+    const char *bestFriend,
+    const char *hobby,
+    const char *favouriteColor);
+
+void handleAccountRecovery(
+    int userId,
     const char *bestFriend,
     const char *hobby,
     const char *favouriteColor);
@@ -54,10 +58,7 @@ static int readRegistrationField(
     }
 }
 
-/* Function prototype */
-void registerCustomer(void);
-
-/* User registration */
+/* Public customer registration (CUSTOMER role only) */
 void registerCustomer(void)
 {
     char name[100];
@@ -73,41 +74,29 @@ void registerCustomer(void)
 
     printf("\n========== CUSTOMER REGISTRATION ==========\n");
 
-    /* Personal information */
     if (!readRegistrationField("Enter your name: ", name, sizeof(name)))
         return;
 
     if (!readRegistrationField("Enter your email: ", email, sizeof(email)))
         return;
 
-    if (!readRegistrationField("Enter your password: ", password, sizeof(password)))
+    if (!readRegistrationField("Enter your password (min 6 chars): ", password, sizeof(password)))
         return;
 
     if (!readRegistrationField("Enter your phone: ", phone, sizeof(phone)))
         return;
 
-    /* Security questions */
     printf("\n========== SECURITY QUESTIONS ==========\n");
 
-    if (!readRegistrationField(
-            "Who is your best friend? ",
-            bestFriend,
-            sizeof(bestFriend)))
+    if (!readRegistrationField("Who is your best friend? ", bestFriend, sizeof(bestFriend)))
         return;
 
-    if (!readRegistrationField(
-            "What is your hobby? ",
-            hobby,
-            sizeof(hobby)))
+    if (!readRegistrationField("What is your hobby? ", hobby, sizeof(hobby)))
         return;
 
-    if (!readRegistrationField(
-            "What is your favourite colour? ",
-            favouriteColor,
-            sizeof(favouriteColor)))
+    if (!readRegistrationField("What is your favourite colour? ", favouriteColor, sizeof(favouriteColor)))
         return;
 
-    /* Save customer account */
     result = saveUser(
         name,
         email,
@@ -127,61 +116,18 @@ void registerCustomer(void)
     else
     {
         printf("\nRegistration failed.\n");
-        printf("Please check your information or email address.\n");
+        printf("Please check your information (valid email, 7-15 digit phone, password >= 6 chars, unique email).\n");
     }
 }
 
-static int askSecurityQuestion(
-    const char *bestFriend,
-    const char *hobby,
-    const char *favouriteColor)
+/* Unified login for all five roles */
+int loginUser(
+    int *loggedInId,
+    char *loggedInRole,
+    size_t roleSize,
+    char *loggedInName,
+    size_t nameSize)
 {
-    int question = rand() % 3;
-    char answer[100];
-
-    printf("\n========== ACCOUNT RECOVERY ==========\n");
-
-    switch (question)
-    {
-    case 0:
-        printf("Who is your best friend? ");
-        break;
-
-    case 1:
-        printf("What is your hobby? ");
-        break;
-
-    case 2:
-        printf("What is your favourite colour? ");
-        break;
-    }
-
-    if (!readRegistrationField(
-            "Your answer: ",
-            answer,
-            sizeof(answer)))
-    {
-        return -1;
-    }
-
-    switch (question)
-    {
-    case 0:
-        return strcmp(answer, bestFriend) == 0;
-
-    case 1:
-        return strcmp(answer, hobby) == 0;
-
-    case 2:
-        return strcmp(answer, favouriteColor) == 0;
-    }
-
-    return 0;
-}
-
-void loginUser(void)
-{
-    int recoveryResult;
     int id;
     int result;
     int attempts = 0;
@@ -201,14 +147,9 @@ void loginUser(void)
 
     printf("\n========== USER LOGIN ==========\n");
 
-    /* Collect email */
-    if (!readRegistrationField(
-            "Enter your email: ",
-            email,
-            sizeof(email)))
-        return;
+    if (!readRegistrationField("Enter your email: ", email, sizeof(email)))
+        return 0;
 
-    /* Retrieve account information */
     result = getUserByEmail(
         email,
         &id,
@@ -230,37 +171,32 @@ void loginUser(void)
     if (result == -1)
     {
         printf("\nDatabase error. Please try again later.\n");
-        return;
+        return 0;
     }
 
     if (result == 0)
     {
         printf("\nInvalid email or password.\n");
-        return;
+        return 0;
     }
 
-    /* Check account status */
     if (strcmp(status, "BLOCKED") == 0)
     {
         printf("\nYour account is BLOCKED.\n");
         printf("You cannot log in.\n");
-        return;
+        return 0;
     }
 
     if (strcmp(status, "ACTIVE") != 0)
     {
         printf("\nInvalid account status.\n");
-        return;
+        return 0;
     }
 
-    /* Allow three password attempts */
     while (attempts < maxAttempts)
     {
-        if (!readRegistrationField(
-                "Enter your password: ",
-                enteredPassword,
-                sizeof(enteredPassword)))
-            return;
+        if (!readRegistrationField("Enter your password: ", enteredPassword, sizeof(enteredPassword)))
+            return 0;
 
         if (strcmp(enteredPassword, storedPassword) == 0)
         {
@@ -268,36 +204,23 @@ void loginUser(void)
             printf("Welcome, %s!\n", name);
             printf("User ID: %d\n", id);
             printf("Role: %s\n", role);
-            return;
+
+            if (loggedInId != NULL)
+                *loggedInId = id;
+            if (loggedInRole != NULL && strlen(role) < roleSize)
+                strcpy(loggedInRole, role);
+            if (loggedInName != NULL && strlen(name) < nameSize)
+                strcpy(loggedInName, name);
+
+            return 1;
         }
 
         attempts++;
-
         printf("\nIncorrect password.\n");
-        printf("Attempts remaining: %d\n",
-               maxAttempts - attempts);
+        printf("Attempts remaining: %d\n", maxAttempts - attempts);
     }
 
     printf("\nYou have exceeded the maximum login attempts.\n");
-
-    recoveryResult = askSecurityQuestion(
-        bestFriend,
-        hobby,
-        favouriteColor);
-
-    if (recoveryResult == 1)
-    {
-        printf("\nSecurity answer verified successfully!\n");
-        printf("You are authorized to recover your password.\n");
-        printf("Password changing will be implemented next.\n");
-    }
-    else if (recoveryResult == 0)
-    {
-        printf("\nIncorrect security answer!\n");
-        printf("Account blocking will be implemented next.\n");
-    }
-    else
-    {
-        printf("\nAccount recovery interrupted.\n");
-    }
+    handleAccountRecovery(id, bestFriend, hobby, favouriteColor);
+    return 0;
 }

@@ -1,6 +1,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <ctype.h>
+
+/* External helpers */
+int splitPipeLine(char *line, char *fields[], int maxFields);
+int replaceFileWithTemp(const char *tempPath, const char *targetPath);
 
 /* Validation function prototypes */
 static int isValidField(const char *value, size_t maxLength);
@@ -8,6 +13,7 @@ static int isValidEmail(const char *email);
 static int isValidPhone(const char *phone);
 static int isValidRole(const char *role);
 static int isValidStatus(const char *status);
+
 typedef struct
 {
     int id;
@@ -20,10 +26,21 @@ typedef struct
     char bestFriend[100];
     char hobby[100];
     char favouriteColor[50];
-
 } User;
 
-// generate user IDs
+static int parseUserId(const char *str, int *outId)
+{
+    char *endptr;
+    long val = strtol(str, &endptr, 10);
+    if (str[0] == '\0' || *endptr != '\0' || val < 1 || val > 2147483647L)
+    {
+        return 0;
+    }
+    *outId = (int)val;
+    return 1;
+}
+
+/* Generate next user ID starting from 1001 */
 int getNextUserId(void)
 {
     FILE *fp;
@@ -31,7 +48,6 @@ int getNextUserId(void)
     int maxId = 1000;
 
     fp = fopen("database/users.txt", "r");
-
     if (fp == NULL)
     {
         return -1;
@@ -39,15 +55,10 @@ int getNextUserId(void)
 
     while (fgets(line, sizeof(line), fp) != NULL)
     {
-        char *token;
+        char *fields[10];
         int id;
-
-        token = strtok(line, "|");
-
-        if (token != NULL)
+        if (splitPipeLine(line, fields, 10) == 10 && parseUserId(fields[0], &id))
         {
-            id = atoi(token);
-
             if (id > maxId)
             {
                 maxId = id;
@@ -56,18 +67,31 @@ int getNextUserId(void)
     }
 
     fclose(fp);
-
     return maxId + 1;
 }
 
-// an email search function to find duplicate
+static int equalsIgnoreCase(const char *a, const char *b)
+{
+    size_t i = 0;
+    if (a == NULL || b == NULL)
+        return 0;
+
+    while (a[i] != '\0' && b[i] != '\0')
+    {
+        if (tolower((unsigned char)a[i]) != tolower((unsigned char)b[i]))
+            return 0;
+        i++;
+    }
+    return a[i] == '\0' && b[i] == '\0';
+}
+
+/* Check whether an email already exists (case-insensitive) */
 int emailExists(const char *email)
 {
     FILE *fp;
     char line[1024];
 
     fp = fopen("database/users.txt", "r");
-
     if (fp == NULL)
     {
         return -1;
@@ -75,17 +99,8 @@ int emailExists(const char *email)
 
     while (fgets(line, sizeof(line), fp) != NULL)
     {
-        char *token;
-
-        token = strtok(line, "|");
-
-        /* Skip ID */
-        token = strtok(NULL, "|");
-
-        /* Get email */
-        token = strtok(NULL, "|");
-
-        if (token != NULL && strcmp(token, email) == 0)
+        char *fields[10];
+        if (splitPipeLine(line, fields, 10) == 10 && equalsIgnoreCase(fields[2], email))
         {
             fclose(fp);
             return 1;
@@ -93,11 +108,10 @@ int emailExists(const char *email)
     }
 
     fclose(fp);
-
     return 0;
 }
 
-// records the user into database
+/* Save a new user record into database */
 int saveUser(
     const char *name,
     const char *email,
@@ -113,16 +127,7 @@ int saveUser(
     FILE *fp;
     int id;
 
-    /* Check whether email already exists */
-    if (emailExists(email) != 0)
-    {
-        return -1;
-    }
-
-    /* Validate field lengths and delimiters */
-
-    if (
-        !isValidField(name, sizeof(user.name)) ||
+    if (!isValidField(name, sizeof(user.name)) ||
         !isValidField(email, sizeof(user.email)) ||
         !isValidField(password, sizeof(user.password)) ||
         !isValidField(phone, sizeof(user.phone)) ||
@@ -150,24 +155,14 @@ int saveUser(
     if (!isValidStatus(status))
         return -1;
 
-    /* Check for duplicate email only after validating it */
-    /* Check for duplicate email only after validating it */
     if (emailExists(email) != 0)
-    {
         return -1;
-    }
 
-    /* Generate user ID */
     id = getNextUserId();
-
     if (id == -1)
-    {
         return -1;
-    }
 
     user.id = id;
-
-    /* Copy information into User structure */
     strcpy(user.name, name);
     strcpy(user.email, email);
     strcpy(user.password, password);
@@ -178,15 +173,12 @@ int saveUser(
     strcpy(user.hobby, hobby);
     strcpy(user.favouriteColor, favouriteColor);
 
-    /* Open database in append mode */
     fp = fopen("database/users.txt", "a");
-
     if (fp == NULL)
     {
         return -1;
     }
 
-    /* Save user record */
     if (fprintf(
             fp,
             "%d|%s|%s|%s|%s|%s|%s|%s|%s|%s\n",
@@ -235,7 +227,6 @@ int getUserByEmail(
     char line[1024];
 
     fp = fopen("database/users.txt", "r");
-
     if (fp == NULL)
     {
         return -1;
@@ -244,44 +235,23 @@ int getUserByEmail(
     while (fgets(line, sizeof(line), fp) != NULL)
     {
         char *fields[10];
-        char *token;
-        int count = 0;
+        int count = splitPipeLine(line, fields, 10);
 
-        /* Remove newline */
-        line[strcspn(line, "\r\n")] = '\0';
-
-        /* Extract all ten fields */
-        token = strtok(line, "|");
-
-        while (token != NULL && count < 10)
-        {
-            fields[count++] = token;
-            token = strtok(NULL, "|");
-        }
-
-        /* Ignore incomplete or invalid records */
-        if (count != 10 || token != NULL)
+        if (count != 10)
         {
             continue;
         }
 
-        /* Compare email */
-        if (strcmp(fields[2], email) == 0)
+        if (equalsIgnoreCase(fields[2], email))
         {
-            char *endptr;
-            long userId;
-
-            userId = strtol(fields[0], &endptr, 10);
-
-            if (*endptr != '\0' || userId < 1 || userId > 2147483647L)
+            int userId;
+            if (!parseUserId(fields[0], &userId))
             {
                 fclose(fp);
                 return -1;
             }
 
-            /* Check destination buffer sizes */
-            if (
-                strlen(fields[1]) >= nameSize ||
+            if (strlen(fields[1]) >= nameSize ||
                 strlen(fields[3]) >= passwordSize ||
                 strlen(fields[5]) >= roleSize ||
                 strlen(fields[6]) >= statusSize ||
@@ -293,9 +263,7 @@ int getUserByEmail(
                 return -1;
             }
 
-            /* Return user information */
-            *id = (int)userId;
-
+            *id = userId;
             strcpy(name, fields[1]);
             strcpy(password, fields[3]);
             strcpy(role, fields[5]);
@@ -305,14 +273,203 @@ int getUserByEmail(
             strcpy(favouriteColor, fields[9]);
 
             fclose(fp);
-
             return 1;
         }
     }
 
     fclose(fp);
-
     return 0;
+}
+
+int getUserById(
+    int targetId,
+    char *name,
+    size_t nameSize,
+    char *email,
+    size_t emailSize,
+    char *phone,
+    size_t phoneSize,
+    char *role,
+    size_t roleSize,
+    char *status,
+    size_t statusSize)
+{
+    FILE *fp;
+    char line[1024];
+
+    fp = fopen("database/users.txt", "r");
+    if (fp == NULL)
+    {
+        return -1;
+    }
+
+    while (fgets(line, sizeof(line), fp) != NULL)
+    {
+        char *fields[10];
+        int userId;
+
+        if (splitPipeLine(line, fields, 10) != 10)
+        {
+            continue;
+        }
+
+        if (parseUserId(fields[0], &userId) && userId == targetId)
+        {
+            if (name != NULL && strlen(fields[1]) < nameSize)
+                strcpy(name, fields[1]);
+            if (email != NULL && strlen(fields[2]) < emailSize)
+                strcpy(email, fields[2]);
+            if (phone != NULL && strlen(fields[4]) < phoneSize)
+                strcpy(phone, fields[4]);
+            if (role != NULL && strlen(fields[5]) < roleSize)
+                strcpy(role, fields[5]);
+            if (status != NULL && strlen(fields[6]) < statusSize)
+                strcpy(status, fields[6]);
+
+            fclose(fp);
+            return 1;
+        }
+    }
+
+    fclose(fp);
+    return 0;
+}
+
+int userExistsByIdAndRole(int targetId, const char *requiredRole)
+{
+    char role[20];
+    char status[20];
+
+    if (getUserById(targetId, NULL, 0, NULL, 0, NULL, 0, role, sizeof(role), status, sizeof(status)) != 1)
+    {
+        return 0;
+    }
+
+    return strcmp(role, requiredRole) == 0 && strcmp(status, "ACTIVE") == 0;
+}
+
+static int rewriteUserField(int targetId, int fieldIndex, const char *newValue)
+{
+    FILE *fp;
+    FILE *tmp;
+    char line[1024];
+    int found = 0;
+
+    fp = fopen("database/users.txt", "r");
+    if (fp == NULL)
+    {
+        return 0;
+    }
+
+    tmp = fopen("database/users.tmp", "w");
+    if (tmp == NULL)
+    {
+        fclose(fp);
+        return 0;
+    }
+
+    while (fgets(line, sizeof(line), fp) != NULL)
+    {
+        char copy[1024];
+        char *fields[10];
+        int userId;
+
+        strcpy(copy, line);
+        if (splitPipeLine(copy, fields, 10) == 10 &&
+            parseUserId(fields[0], &userId) &&
+            userId == targetId)
+        {
+            found = 1;
+            fields[fieldIndex] = (char *)newValue;
+            if (fprintf(tmp, "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n",
+                        fields[0], fields[1], fields[2], fields[3], fields[4],
+                        fields[5], fields[6], fields[7], fields[8], fields[9]) < 0)
+            {
+                fclose(fp);
+                fclose(tmp);
+                remove("database/users.tmp");
+                return 0;
+            }
+        }
+        else
+        {
+            if (fputs(line, tmp) == EOF)
+            {
+                fclose(fp);
+                fclose(tmp);
+                remove("database/users.tmp");
+                return 0;
+            }
+        }
+    }
+
+    fclose(fp);
+    if (fclose(tmp) != 0)
+    {
+        remove("database/users.tmp");
+        return 0;
+    }
+
+    if (!found)
+    {
+        remove("database/users.tmp");
+        return 0;
+    }
+
+    return replaceFileWithTemp("database/users.tmp", "database/users.txt");
+}
+
+int updateUserPassword(int userId, const char *newPassword)
+{
+    if (!isValidField(newPassword, 100) || strlen(newPassword) < 6)
+    {
+        return 0;
+    }
+    return rewriteUserField(userId, 3, newPassword);
+}
+
+int updateUserStatus(int userId, const char *newStatus)
+{
+    if (!isValidStatus(newStatus))
+    {
+        return 0;
+    }
+    return rewriteUserField(userId, 6, newStatus);
+}
+
+void listAllUsers(void)
+{
+    FILE *fp = fopen("database/users.txt", "r");
+    char line[1024];
+    int count = 0;
+
+    if (fp == NULL)
+    {
+        printf("Error: Could not open users database.\n");
+        return;
+    }
+
+    printf("\n%-6s | %-20s | %-25s | %-15s | %-14s | %-8s\n",
+           "ID", "NAME", "EMAIL", "PHONE", "ROLE", "STATUS");
+    printf("--------------------------------------------------------------------------------------------------\n");
+
+    while (fgets(line, sizeof(line), fp) != NULL)
+    {
+        char *fields[10];
+        if (splitPipeLine(line, fields, 10) == 10)
+        {
+            printf("%-6s | %-20.20s | %-25.25s | %-15.15s | %-14.14s | %-8s\n",
+                   fields[0], fields[1], fields[2], fields[4], fields[5], fields[6]);
+            count++;
+        }
+    }
+
+    if (count == 0)
+    {
+        printf("No users found.\n");
+    }
+
+    fclose(fp);
 }
 
 /* Checks whether a field is non-empty and safe for TXT storage */
@@ -339,12 +496,38 @@ static int isValidField(const char *value, size_t maxLength)
     return 1;
 }
 
-// this func can only be used inside this source file
-/* Basic email format validation */
+/* Validates DIU student ID pattern: XXX-XX-XXX where X is a digit */
+static int isValidDiuStudentId(const char *local, size_t len)
+{
+    size_t i;
+
+    if (local == NULL || len != 10)
+        return 0;
+
+    if (local[3] != '-' || local[6] != '-')
+        return 0;
+
+    for (i = 0; i < 10; i++)
+    {
+        if (i == 3 || i == 6)
+            continue;
+        if (local[i] < '0' || local[i] > '9')
+            return 0;
+    }
+
+    return 1;
+}
+
+/* Email format validation (enforces XXX-XX-XXX@diu.edu.bd for DIU student emails,
+   while preserving standard validation for other legitimate addresses) */
 static int isValidEmail(const char *email)
 {
     const char *at;
     const char *dot;
+    const char *domain;
+    size_t localLen;
+    int isDiuDomain;
+    int isDiuIdFormat;
 
     if (email == NULL || strchr(email, ' ') != NULL)
         return 0;
@@ -359,10 +542,21 @@ static int isValidEmail(const char *email)
     if (dot == NULL || dot <= at + 1 || dot[1] == '\0')
         return 0;
 
+    localLen = (size_t)(at - email);
+    domain = at + 1;
+    isDiuDomain = equalsIgnoreCase(domain, "diu.edu.bd");
+    isDiuIdFormat = isValidDiuStudentId(email, localLen);
+
+    if (isDiuDomain)
+        return isDiuIdFormat;
+
+    if (isDiuIdFormat)
+        return 0;
+
     return 1;
 }
 
-/* Allows an optional leading + followed by 7–15 digits */
+/* Allows an optional leading + followed by 7-15 digits */
 static int isValidPhone(const char *phone)
 {
     int digits = 0;
