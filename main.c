@@ -22,7 +22,8 @@ static void showMainMenu(void)
     printf("\n========== MAIN MENU ==========\n");
     printf("1. Login\n");
     printf("2. Register (Customer)\n");
-    printf("3. Exit\n");
+    printf("3. GUI (Coming Soon)\n");
+    printf("4. Exit\n");
     printf("===============================\n");
 }
 
@@ -71,7 +72,7 @@ int main(void)
     {
         showMainMenu();
 
-        choice = readInteger("Enter your choice: ", 1, 3);
+        choice = readInteger("Enter your choice: ", 1, 4);
 
         if (choice == -1)
         {
@@ -99,10 +100,13 @@ int main(void)
             break;
 
         case 3:
+            printf("\nGUI functionality will be available soon!\n");
+            break;
+
+        case 4:
             printf("\nThank you for using our system!\n");
             return 0;
         }
-    }
 
-    return 0;
-}
+        return 0;
+    }

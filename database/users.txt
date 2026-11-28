@@ -1,3 +1,4 @@
 1001|Adib Hossain|adib@gmail.com|pass123|01700000000|CUSTOMER|ACTIVE|Rahim|Football|Blue
 1002|rakib|rakib@gmail.com|123456|01600000000|CUSTOMER|ACTIVE|adib|football|white
 1003|System Admin|admin@transport.com|admin123|01700000001|ADMIN|ACTIVE|admin|management|blue
+1004|karim chacha|karim@gmail.com|123456|01500000000|DRIVER|ACTIVE|jani na|koitam na|jesa ekta
