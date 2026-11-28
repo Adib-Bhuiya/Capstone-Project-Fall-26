@@ -107,6 +107,7 @@ int main(void)
             printf("\nThank you for using our system!\n");
             return 0;
         }
-
-        return 0;
     }
+
+    return 0;
+}
