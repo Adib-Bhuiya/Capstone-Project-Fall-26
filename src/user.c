@@ -7,6 +7,7 @@
 int splitPipeLine(char *line, char *fields[], int maxFields);
 int replaceFileWithTemp(const char *tempPath, const char *targetPath);
 
+
 /* Validation function prototypes */
 static int isValidField(const char *value, size_t maxLength);
 static int isValidEmail(const char *email);
@@ -14,18 +15,21 @@ static int isValidPhone(const char *phone);
 static int isValidRole(const char *role);
 static int isValidStatus(const char *status);
 
-typedef struct
-{
+int hashSecret(
+    const char *secret,
+    char *output,
+    size_t outputSize);
+typedef struct {
     int id;
     char name[100];
     char email[100];
-    char password[100];
+    char password[128];
     char phone[20];
     char role[20];
     char status[20];
-    char bestFriend[100];
-    char hobby[100];
-    char favouriteColor[50];
+    char bestFriend[128];
+    char hobby[128];
+    char favouriteColor[128];
 } User;
 
 static int parseUserId(const char *str, int *outId)
@@ -112,6 +116,8 @@ int emailExists(const char *email)
 }
 
 /* Save a new user record into database */
+
+/* Save a new user record with hashed credentials */
 int saveUser(
     const char *name,
     const char *email,
@@ -129,13 +135,13 @@ int saveUser(
 
     if (!isValidField(name, sizeof(user.name)) ||
         !isValidField(email, sizeof(user.email)) ||
-        !isValidField(password, sizeof(user.password)) ||
+        !isValidField(password, 100) ||
         !isValidField(phone, sizeof(user.phone)) ||
         !isValidField(role, sizeof(user.role)) ||
         !isValidField(status, sizeof(user.status)) ||
-        !isValidField(bestFriend, sizeof(user.bestFriend)) ||
-        !isValidField(hobby, sizeof(user.hobby)) ||
-        !isValidField(favouriteColor, sizeof(user.favouriteColor)))
+        !isValidField(bestFriend, 100) ||
+        !isValidField(hobby, 100) ||
+        !isValidField(favouriteColor, 50))
     {
         return -1;
     }
@@ -143,17 +149,13 @@ int saveUser(
     if (strlen(password) < 6)
         return -1;
 
-    if (!isValidEmail(email))
+    if (!isValidEmail(email) ||
+        !isValidPhone(phone) ||
+        !isValidRole(role) ||
+        !isValidStatus(status))
+    {
         return -1;
-
-    if (!isValidPhone(phone))
-        return -1;
-
-    if (!isValidRole(role))
-        return -1;
-
-    if (!isValidStatus(status))
-        return -1;
+    }
 
     if (emailExists(email) != 0)
         return -1;
@@ -163,21 +165,27 @@ int saveUser(
         return -1;
 
     user.id = id;
+
     strcpy(user.name, name);
     strcpy(user.email, email);
-    strcpy(user.password, password);
     strcpy(user.phone, phone);
     strcpy(user.role, role);
     strcpy(user.status, status);
-    strcpy(user.bestFriend, bestFriend);
-    strcpy(user.hobby, hobby);
-    strcpy(user.favouriteColor, favouriteColor);
+
+    /* Hash password and all three security answers */
+    if (!hashSecret(password, user.password, sizeof(user.password)) ||
+        !hashSecret(bestFriend, user.bestFriend, sizeof(user.bestFriend)) ||
+        !hashSecret(hobby, user.hobby, sizeof(user.hobby)) ||
+        !hashSecret(favouriteColor, user.favouriteColor,
+                    sizeof(user.favouriteColor)))
+    {
+        printf("Error: Could not securely hash account credentials.\n");
+        return -1;
+    }
 
     fp = fopen("database/users.txt", "a");
     if (fp == NULL)
-    {
         return -1;
-    }
 
     if (fprintf(
             fp,
@@ -198,9 +206,7 @@ int saveUser(
     }
 
     if (fclose(fp) != 0)
-    {
         return -1;
-    }
 
     return user.id;
 }
@@ -419,14 +425,143 @@ static int rewriteUserField(int targetId, int fieldIndex, const char *newValue)
     return replaceFileWithTemp("database/users.tmp", "database/users.txt");
 }
 
+
+static int isPbkdf2Hash(const char *value)
+{
+    return strncmp(value, "pbkdf2-sha256$", 13) == 0;
+}
+
+int migrateUserCredentials(void)
+{
+    FILE *fp;
+    FILE *tmp;
+    char line[2048];
+    int success = 1;
+
+    fp = fopen("database/users.txt", "r");
+    if (fp == NULL)
+        return 0;
+
+    tmp = fopen("database/users.tmp", "w");
+    if (tmp == NULL)
+    {
+        fclose(fp);
+        return 0;
+    }
+
+    while (fgets(line, sizeof(line), fp) != NULL)
+    {
+        char *fields[10];
+        char *hashFields[4];
+        char hashes[4][128];
+        int count;
+        int i;
+
+        if (strchr(line, '\n') == NULL && !feof(fp))
+        {
+            success = 0;
+            break;
+        }
+
+        if (line[0] == '\n' || line[0] == '\r')
+        {
+            if (fputs(line, tmp) == EOF)
+                success = 0;
+
+            if (!success)
+                break;
+
+            continue;
+        }
+
+        count = splitPipeLine(line, fields, 10);
+
+        if (count != 10)
+        {
+            success = 0;
+            break;
+        }
+
+        hashFields[0] = fields[3]; /* Password */
+        hashFields[1] = fields[7]; /* Best friend */
+        hashFields[2] = fields[8]; /* Hobby */
+        hashFields[3] = fields[9]; /* Favourite colour */
+
+        for (i = 0; i < 4; i++)
+        {
+            if (!isPbkdf2Hash(hashFields[i]))
+            {
+                if (!hashSecret(
+                        hashFields[i],
+                        hashes[i],
+                        sizeof(hashes[i])))
+                {
+                    success = 0;
+                    break;
+                }
+
+                hashFields[i] = hashes[i];
+            }
+        }
+
+        if (!success)
+            break;
+
+        if (fprintf(
+                tmp,
+                "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n",
+                fields[0], fields[1], fields[2], hashFields[0],
+                fields[4], fields[5], fields[6], hashFields[1],
+                hashFields[2], hashFields[3]) < 0)
+        {
+            success = 0;
+            break;
+        }
+    }
+
+    if (ferror(fp))
+        success = 0;
+
+    if (fclose(fp) != 0)
+        success = 0;
+
+    if (fclose(tmp) != 0)
+        success = 0;
+
+    if (!success)
+    {
+        remove("database/users.tmp");
+        return 0;
+    }
+
+    return replaceFileWithTemp(
+        "database/users.tmp",
+        "database/users.txt");
+}
+
+
 int updateUserPassword(int userId, const char *newPassword)
 {
-    if (!isValidField(newPassword, 100) || strlen(newPassword) < 6)
+    char passwordHash[128];
+
+    if (!isValidField(newPassword, 100) ||
+        strlen(newPassword) < 6)
     {
         return 0;
     }
-    return rewriteUserField(userId, 3, newPassword);
+
+    if (!hashSecret(
+            newPassword,
+            passwordHash,
+            sizeof(passwordHash)))
+    {
+        printf("Error: Could not hash the new password.\n");
+        return 0;
+    }
+
+    return rewriteUserField(userId, 3, passwordHash);
 }
+
 
 int updateUserStatus(int userId, const char *newStatus)
 {

@@ -2,6 +2,8 @@
 #include <string.h>
 
 int splitPipeLine(char *line, char *fields[], int maxFields);
+int migrateUserCredentials(void);
+
 int saveUser(
     const char *name,
     const char *email,
@@ -69,6 +71,12 @@ int initializeDatabase(void)
             return 0;
         }
     }
+
+    if (!migrateUserCredentials())
+{
+    printf("Error: Could not migrate user credentials.\n");
+    return 0;
+}
 
     /* Seed default ADMIN account if none exists */
     if (!hasAdminAccount())

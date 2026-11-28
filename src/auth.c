@@ -2,6 +2,8 @@
 #include <string.h>
 #include <stdlib.h>
 
+int verifySecret(const char *secret, const char *storedHash);
+
 int getUserByEmail(
     const char *email,
     int *id,
@@ -137,13 +139,13 @@ int loginUser(
     char enteredPassword[100];
 
     char name[100];
-    char storedPassword[100];
+    char storedPassword[128];
     char role[20];
     char status[20];
 
-    char bestFriend[100];
-    char hobby[100];
-    char favouriteColor[50];
+    char bestFriend[128];
+    char hobby[128];
+    char favouriteColor[128];
 
     printf("\n========== USER LOGIN ==========\n");
 
@@ -198,7 +200,7 @@ int loginUser(
         if (!readRegistrationField("Enter your password: ", enteredPassword, sizeof(enteredPassword)))
             return 0;
 
-        if (strcmp(enteredPassword, storedPassword) == 0)
+        if (verifySecret(enteredPassword, storedPassword))
         {
             printf("\nLogin successful!\n");
             printf("Welcome, %s!\n", name);
