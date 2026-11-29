@@ -6,7 +6,8 @@
 int readString(const char *prompt, char *output, int size);
 int readInteger(const char *prompt, int min, int max);
 int readDouble(const char *prompt, double min, double max, double *out);
-int splitPipeLine(char *line, char *fields[], int maxFields);
+int splitCsvLine(char *line, char *fields[], int maxFields);
+int writeCsvRow(FILE *fp, const char *fields[], int fieldCount);
 int replaceFileWithTemp(const char *tempPath, const char *targetPath);
 int isRouteReferencedByTrip(int routeId);
 
@@ -32,7 +33,7 @@ static int parseRouteId(const char *str, int *outId)
 
 static int getNextRouteId(void)
 {
-    FILE *fp = fopen("database/routes.txt", "r");
+    FILE *fp = fopen("database/routes.csv", "r");
     char line[512];
     int maxId = 3000;
 
@@ -45,7 +46,7 @@ static int getNextRouteId(void)
     {
         char *fields[4];
         int id;
-        if (splitPipeLine(line, fields, 4) == 4 && parseRouteId(fields[0], &id))
+        if (splitCsvLine(line, fields, 4) == 4 && parseRouteId(fields[0], &id))
         {
             if (id > maxId)
             {
@@ -66,7 +67,7 @@ int getRouteById(
     size_t destSize,
     double *distanceKm)
 {
-    FILE *fp = fopen("database/routes.txt", "r");
+    FILE *fp = fopen("database/routes.csv", "r");
     char line[512];
 
     if (fp == NULL)
@@ -78,7 +79,7 @@ int getRouteById(
     {
         char *fields[4];
         int id;
-        if (splitPipeLine(line, fields, 4) == 4 && parseRouteId(fields[0], &id))
+        if (splitCsvLine(line, fields, 4) == 4 && parseRouteId(fields[0], &id))
         {
             if (id == targetId)
             {
@@ -106,7 +107,7 @@ int routeExists(int routeId)
 
 void listRoutes(void)
 {
-    FILE *fp = fopen("database/routes.txt", "r");
+    FILE *fp = fopen("database/routes.csv", "r");
     char line[512];
     int count = 0;
 
@@ -123,7 +124,7 @@ void listRoutes(void)
     while (fgets(line, sizeof(line), fp) != NULL)
     {
         char *fields[4];
-        if (splitPipeLine(line, fields, 4) == 4)
+        if (splitCsvLine(line, fields, 4) == 4)
         {
             printf("%-6s | %-20.20s | %-20.20s | %-12s\n",
                    fields[0], fields[1], fields[2], fields[3]);
@@ -179,18 +180,29 @@ void addRoute(void)
         return;
     }
 
-    fp = fopen("database/routes.txt", "a");
+    fp = fopen("database/routes.csv", "a");
     if (fp == NULL)
     {
         printf("Error: Could not open routes database.\n");
         return;
     }
 
-    if (fprintf(fp, "%d|%s|%s|%.1f\n", id, departure, destination, distanceKm) < 0)
     {
-        fclose(fp);
-        printf("Error: Failed to save route.\n");
-        return;
+        char idStr[20], distStr[30];
+        const char *row[4];
+        snprintf(idStr, sizeof(idStr), "%d", id);
+        snprintf(distStr, sizeof(distStr), "%.1f", distanceKm);
+        row[0] = idStr;
+        row[1] = departure;
+        row[2] = destination;
+        row[3] = distStr;
+
+        if (!writeCsvRow(fp, row, 4))
+        {
+            fclose(fp);
+            printf("Error: Failed to save route.\n");
+            return;
+        }
     }
 
     fclose(fp);
@@ -246,7 +258,7 @@ void editRoute(void)
         return;
     }
 
-    fp = fopen("database/routes.txt", "r");
+    fp = fopen("database/routes.csv", "r");
     tmp = fopen("database/routes.tmp", "w");
     if (fp == NULL || tmp == NULL)
     {
@@ -263,10 +275,25 @@ void editRoute(void)
         int id;
 
         strcpy(copy, line);
-        if (splitPipeLine(copy, fields, 4) == 4 && parseRouteId(fields[0], &id) && id == targetId)
+        if (splitCsvLine(copy, fields, 4) == 4 && parseRouteId(fields[0], &id) && id == targetId)
         {
+            char idStr[20], distStr[30];
+            const char *row[4];
             found = 1;
-            fprintf(tmp, "%d|%s|%s|%.1f\n", targetId, departure, destination, distanceKm);
+            snprintf(idStr, sizeof(idStr), "%d", targetId);
+            snprintf(distStr, sizeof(distStr), "%.1f", distanceKm);
+            row[0] = idStr;
+            row[1] = departure;
+            row[2] = destination;
+            row[3] = distStr;
+            if (!writeCsvRow(tmp, row, 4))
+            {
+                fclose(fp);
+                fclose(tmp);
+                remove("database/routes.tmp");
+                printf("Error: Failed to update route.\n");
+                return;
+            }
         }
         else
         {
@@ -275,7 +302,7 @@ void editRoute(void)
     }
 
     fclose(fp);
-    if (fclose(tmp) != 0 || !found || !replaceFileWithTemp("database/routes.tmp", "database/routes.txt"))
+    if (fclose(tmp) != 0 || !found || !replaceFileWithTemp("database/routes.tmp", "database/routes.csv"))
     {
         remove("database/routes.tmp");
         printf("Error: Failed to update route.\n");
@@ -312,7 +339,7 @@ void deleteRoute(void)
         return;
     }
 
-    fp = fopen("database/routes.txt", "r");
+    fp = fopen("database/routes.csv", "r");
     tmp = fopen("database/routes.tmp", "w");
     if (fp == NULL || tmp == NULL)
     {
@@ -329,7 +356,7 @@ void deleteRoute(void)
         int id;
 
         strcpy(copy, line);
-        if (splitPipeLine(copy, fields, 4) == 4 && parseRouteId(fields[0], &id) && id == targetId)
+        if (splitCsvLine(copy, fields, 4) == 4 && parseRouteId(fields[0], &id) && id == targetId)
         {
             found = 1;
             continue;
@@ -338,7 +365,7 @@ void deleteRoute(void)
     }
 
     fclose(fp);
-    if (fclose(tmp) != 0 || !found || !replaceFileWithTemp("database/routes.tmp", "database/routes.txt"))
+    if (fclose(tmp) != 0 || !found || !replaceFileWithTemp("database/routes.tmp", "database/routes.csv"))
     {
         remove("database/routes.tmp");
         printf("Error: Failed to delete route.\n");

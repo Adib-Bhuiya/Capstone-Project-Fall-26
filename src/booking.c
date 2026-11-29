@@ -75,7 +75,7 @@ static int parseBookingId(const char *str, int *outId)
 
 static int getNextBookingId(void)
 {
-    FILE *fp = fopen("database/bookings.txt", "r");
+    FILE *fp = fopen("database/bookings.csv", "r");
     char line[512];
     int maxId = 5000;
 
@@ -129,7 +129,7 @@ static int seatLabelToIndex(const char *label, int totalSeats)
 
 int isSeatOccupied(int tripId, const char *seatNo)
 {
-    FILE *fp = fopen("database/bookings.txt", "r");
+    FILE *fp = fopen("database/bookings.csv", "r");
     char line[512];
 
     if (fp == NULL)
@@ -211,7 +211,7 @@ int getBookingById(
     char *bookingDate,
     size_t dateSize)
 {
-    FILE *fp = fopen("database/bookings.txt", "r");
+    FILE *fp = fopen("database/bookings.csv", "r");
     char line[512];
 
     if (fp == NULL)
@@ -244,7 +244,7 @@ int getBookingById(
 
 static int updateBookingStatus(int bookingId, const char *newStatus)
 {
-    FILE *fp = fopen("database/bookings.txt", "r");
+    FILE *fp = fopen("database/bookings.csv", "r");
     FILE *tmp = fopen("database/bookings.tmp", "w");
     char line[512];
     int found = 0;
@@ -277,7 +277,7 @@ static int updateBookingStatus(int bookingId, const char *newStatus)
     }
 
     fclose(fp);
-    if (fclose(tmp) != 0 || !found || !replaceFileWithTemp("database/bookings.tmp", "database/bookings.txt"))
+    if (fclose(tmp) != 0 || !found || !replaceFileWithTemp("database/bookings.tmp", "database/bookings.csv"))
     {
         remove("database/bookings.tmp");
         return 0;
@@ -412,7 +412,7 @@ void createBookingWorkflow(int actorUserId)
         if (bId == -1)
             goto cleanup_pending;
 
-        fp = fopen("database/bookings.txt", "a");
+        fp = fopen("database/bookings.csv", "a");
         if (fp == NULL)
             goto cleanup_pending;
 
@@ -463,7 +463,7 @@ static void printBookingHeader(void)
 
 void listBookingsForCustomer(int customerId)
 {
-    FILE *fp = fopen("database/bookings.txt", "r");
+    FILE *fp = fopen("database/bookings.csv", "r");
     char line[512];
     int count = 0;
 
@@ -496,7 +496,7 @@ void listBookingsForCustomer(int customerId)
 
 void listAllBookings(void)
 {
-    FILE *fp = fopen("database/bookings.txt", "r");
+    FILE *fp = fopen("database/bookings.csv", "r");
     char line[512];
     int count = 0;
 
@@ -529,7 +529,7 @@ void listAllBookings(void)
 
 void listPassengersForTrip(int tripId)
 {
-    FILE *fp = fopen("database/bookings.txt", "r");
+    FILE *fp = fopen("database/bookings.csv", "r");
     char line[512];
     int count = 0;
 

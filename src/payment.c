@@ -4,7 +4,8 @@
 
 /* External helpers */
 int readInteger(const char *prompt, int min, int max);
-int splitPipeLine(char *line, char *fields[], int maxFields);
+int splitCsvLine(char *line, char *fields[], int maxFields);
+int writeCsvRow(FILE *fp, const char *fields[], int fieldCount);
 int replaceFileWithTemp(const char *tempPath, const char *targetPath);
 void getCurrentDate(char *out, size_t size);
 
@@ -22,7 +23,7 @@ static int parsePaymentId(const char *str, int *outId)
 
 static int getNextPaymentId(void)
 {
-    FILE *fp = fopen("database/payments.txt", "r");
+    FILE *fp = fopen("database/payments.csv", "r");
     char line[512];
     int maxId = 6000;
 
@@ -35,7 +36,7 @@ static int getNextPaymentId(void)
     {
         char *fields[6];
         int id;
-        if (splitPipeLine(line, fields, 6) == 6 && parsePaymentId(fields[0], &id))
+        if (splitCsvLine(line, fields, 6) == 6 && parsePaymentId(fields[0], &id))
         {
             if (id > maxId)
             {
@@ -58,14 +59,28 @@ int savePaymentRecord(int bookingId, double amount, const char *method, const ch
         return 0;
 
     getCurrentDate(date, sizeof(date));
-    fp = fopen("database/payments.txt", "a");
+    fp = fopen("database/payments.csv", "a");
     if (fp == NULL)
         return 0;
 
-    if (fprintf(fp, "%d|%d|%.2f|%s|%s|%s\n", id, bookingId, amount, method, status, date) < 0)
     {
-        fclose(fp);
-        return 0;
+        char idStr[20], bIdStr[20], amtStr[30];
+        const char *row[6];
+        snprintf(idStr, sizeof(idStr), "%d", id);
+        snprintf(bIdStr, sizeof(bIdStr), "%d", bookingId);
+        snprintf(amtStr, sizeof(amtStr), "%.2f", amount);
+        row[0] = idStr;
+        row[1] = bIdStr;
+        row[2] = amtStr;
+        row[3] = method;
+        row[4] = status;
+        row[5] = date;
+
+        if (!writeCsvRow(fp, row, 6))
+        {
+            fclose(fp);
+            return 0;
+        }
     }
 
     fclose(fp);
@@ -136,7 +151,7 @@ int processPaymentSession(double totalAmount, char *chosenMethodOut, size_t meth
 
 int getPaymentStatusByBookingId(int bookingId, char *statusOut, size_t statusSize)
 {
-    FILE *fp = fopen("database/payments.txt", "r");
+    FILE *fp = fopen("database/payments.csv", "r");
     char line[512];
 
     if (fp == NULL)
@@ -145,7 +160,7 @@ int getPaymentStatusByBookingId(int bookingId, char *statusOut, size_t statusSiz
     while (fgets(line, sizeof(line), fp) != NULL)
     {
         char *fields[6];
-        if (splitPipeLine(line, fields, 6) == 6 && atoi(fields[1]) == bookingId)
+        if (splitCsvLine(line, fields, 6) == 6 && atoi(fields[1]) == bookingId)
         {
             if (statusOut && strlen(fields[4]) < statusSize)
             {
@@ -162,7 +177,7 @@ int getPaymentStatusByBookingId(int bookingId, char *statusOut, size_t statusSiz
 
 int updatePaymentStatusForRefund(int bookingId, const char *newStatus)
 {
-    FILE *fp = fopen("database/payments.txt", "r");
+    FILE *fp = fopen("database/payments.csv", "r");
     FILE *tmp = fopen("database/payments.tmp", "w");
     char line[512];
     int found = 0;
@@ -179,11 +194,23 @@ int updatePaymentStatusForRefund(int bookingId, const char *newStatus)
         char copy[512];
         char *fields[6];
         strcpy(copy, line);
-        if (splitPipeLine(copy, fields, 6) == 6 && atoi(fields[1]) == bookingId)
+        if (splitCsvLine(copy, fields, 6) == 6 && atoi(fields[1]) == bookingId)
         {
+            const char *row[6];
             found = 1;
-            fprintf(tmp, "%s|%s|%s|%s|%s|%s\n",
-                    fields[0], fields[1], fields[2], fields[3], newStatus, fields[5]);
+            row[0] = fields[0];
+            row[1] = fields[1];
+            row[2] = fields[2];
+            row[3] = fields[3];
+            row[4] = newStatus;
+            row[5] = fields[5];
+            if (!writeCsvRow(tmp, row, 6))
+            {
+                fclose(fp);
+                fclose(tmp);
+                remove("database/payments.tmp");
+                return 0;
+            }
         }
         else
         {
@@ -192,7 +219,7 @@ int updatePaymentStatusForRefund(int bookingId, const char *newStatus)
     }
 
     fclose(fp);
-    if (fclose(tmp) != 0 || !found || !replaceFileWithTemp("database/payments.tmp", "database/payments.txt"))
+    if (fclose(tmp) != 0 || !found || !replaceFileWithTemp("database/payments.tmp", "database/payments.csv"))
     {
         remove("database/payments.tmp");
         return 0;
@@ -203,7 +230,7 @@ int updatePaymentStatusForRefund(int bookingId, const char *newStatus)
 
 void listAllPayments(void)
 {
-    FILE *fp = fopen("database/payments.txt", "r");
+    FILE *fp = fopen("database/payments.csv", "r");
     char line[512];
     int count = 0;
     double totalPaid = 0.0;
@@ -221,7 +248,7 @@ void listAllPayments(void)
     while (fgets(line, sizeof(line), fp) != NULL)
     {
         char *fields[6];
-        if (splitPipeLine(line, fields, 6) == 6)
+        if (splitCsvLine(line, fields, 6) == 6)
         {
             printf("%-6s | %-10s | %-10s | %-15s | %-16s | %-12s\n",
                    fields[0], fields[1], fields[2], fields[3], fields[4], fields[5]);

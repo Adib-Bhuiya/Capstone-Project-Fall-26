@@ -1,7 +1,7 @@
 #include <stdio.h>
 #include <string.h>
 
-int splitPipeLine(char *line, char *fields[], int maxFields);
+int splitCsvLine(char *line, char *fields[], int maxFields);
 int migrateUserCredentials(void);
 
 int saveUser(
@@ -17,7 +17,7 @@ int saveUser(
 
 static int hasAdminAccount(void)
 {
-    FILE *fp = fopen("database/users.txt", "r");
+    FILE *fp = fopen("database/users.csv", "r");
     char line[1024];
 
     if (fp == NULL)
@@ -28,7 +28,7 @@ static int hasAdminAccount(void)
     while (fgets(line, sizeof(line), fp) != NULL)
     {
         char *fields[10];
-        int count = splitPipeLine(line, fields, 10);
+        int count = splitCsvLine(line, fields, 10);
         if (count == 10 && strcmp(fields[5], "ADMIN") == 0)
         {
             fclose(fp);
@@ -43,13 +43,13 @@ static int hasAdminAccount(void)
 int initializeDatabase(void)
 {
     const char *files[] = {
-        "database/users.txt",
-        "database/buses.txt",
-        "database/routes.txt",
-        "database/trips.txt",
-        "database/bookings.txt",
-        "database/payments.txt",
-        "database/tickets.txt"
+        "database/users.csv",
+        "database/buses.csv",
+        "database/routes.csv",
+        "database/trips.csv",
+        "database/bookings.csv",
+        "database/payments.csv",
+        "database/tickets.csv"
     };
 
     int totalFiles = (int)(sizeof(files) / sizeof(files[0]));

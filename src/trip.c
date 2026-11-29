@@ -42,7 +42,7 @@ static int parseTripId(const char *str, int *outId)
 
 static int getNextTripId(void)
 {
-    FILE *fp = fopen("database/trips.txt", "r");
+    FILE *fp = fopen("database/trips.csv", "r");
     char line[512];
     int maxId = 4000;
 
@@ -96,7 +96,7 @@ static int strContainsCaseInsensitive(const char *haystack, const char *needle)
 
 int isBusReferencedByTrip(int busId)
 {
-    FILE *fp = fopen("database/trips.txt", "r");
+    FILE *fp = fopen("database/trips.csv", "r");
     char line[512];
 
     if (fp == NULL)
@@ -120,7 +120,7 @@ int isBusReferencedByTrip(int busId)
 
 int isRouteReferencedByTrip(int routeId)
 {
-    FILE *fp = fopen("database/trips.txt", "r");
+    FILE *fp = fopen("database/trips.csv", "r");
     char line[512];
 
     if (fp == NULL)
@@ -144,7 +144,7 @@ int isRouteReferencedByTrip(int routeId)
 
 static int countBookedSeatsForTrip(int tripId)
 {
-    FILE *fp = fopen("database/bookings.txt", "r");
+    FILE *fp = fopen("database/bookings.csv", "r");
     char line[512];
     int count = 0;
 
@@ -178,7 +178,7 @@ static int hasOverlappingAssignment(
     const char *arrTime,
     int *conflictType)
 {
-    FILE *fp = fopen("database/trips.txt", "r");
+    FILE *fp = fopen("database/trips.csv", "r");
     char line[512];
 
     if (fp == NULL)
@@ -250,7 +250,7 @@ int getTripById(
     char *status,
     size_t statusSize)
 {
-    FILE *fp = fopen("database/trips.txt", "r");
+    FILE *fp = fopen("database/trips.csv", "r");
     char line[512];
 
     if (fp == NULL)
@@ -316,7 +316,7 @@ static void printTripTableHeader(void)
 
 void listAllTrips(void)
 {
-    FILE *fp = fopen("database/trips.txt", "r");
+    FILE *fp = fopen("database/trips.csv", "r");
     char line[512];
     int count = 0;
 
@@ -347,7 +347,7 @@ void listAllTrips(void)
 
 void listTripsForDriver(int driverId)
 {
-    FILE *fp = fopen("database/trips.txt", "r");
+    FILE *fp = fopen("database/trips.csv", "r");
     char line[512];
     int count = 0;
 
@@ -399,7 +399,7 @@ void searchTrips(void)
         return;
     }
 
-    fp = fopen("database/trips.txt", "r");
+    fp = fopen("database/trips.csv", "r");
     if (fp == NULL)
     {
         printf("Error: Could not open trips database.\n");
@@ -519,7 +519,7 @@ void createTrip(void)
         return;
     }
 
-    fp = fopen("database/trips.txt", "a");
+    fp = fopen("database/trips.csv", "a");
     if (fp == NULL)
     {
         printf("Error: Could not open trips database.\n");
@@ -549,7 +549,7 @@ static int rewriteTripRecord(
     double fare,
     const char *status)
 {
-    FILE *fp = fopen("database/trips.txt", "r");
+    FILE *fp = fopen("database/trips.csv", "r");
     FILE *tmp = fopen("database/trips.tmp", "w");
     char line[512];
     int found = 0;
@@ -581,7 +581,7 @@ static int rewriteTripRecord(
     }
 
     fclose(fp);
-    if (fclose(tmp) != 0 || !found || !replaceFileWithTemp("database/trips.tmp", "database/trips.txt"))
+    if (fclose(tmp) != 0 || !found || !replaceFileWithTemp("database/trips.tmp", "database/trips.csv"))
     {
         remove("database/trips.tmp");
         return 0;
@@ -766,7 +766,7 @@ void deleteTrip(void)
         return;
     }
 
-    fp = fopen("database/trips.txt", "r");
+    fp = fopen("database/trips.csv", "r");
     tmp = fopen("database/trips.tmp", "w");
     if (fp == NULL || tmp == NULL)
     {
@@ -791,7 +791,7 @@ void deleteTrip(void)
     }
 
     fclose(fp);
-    if (fclose(tmp) != 0 || !found || !replaceFileWithTemp("database/trips.tmp", "database/trips.txt"))
+    if (fclose(tmp) != 0 || !found || !replaceFileWithTemp("database/trips.tmp", "database/trips.csv"))
     {
         remove("database/trips.tmp");
         printf("Error: Failed to delete trip.\n");

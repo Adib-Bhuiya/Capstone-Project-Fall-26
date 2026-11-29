@@ -6,7 +6,9 @@
 /* External helpers */
 int splitPipeLine(char *line, char *fields[], int maxFields);
 int replaceFileWithTemp(const char *tempPath, const char *targetPath);
-
+int splitCsvLine(char *line, char *fields[], int maxFields);
+int writeCsvField(FILE *fp, const char *field);
+int writeCsvRow(FILE *fp, const char *fields[], int fieldCount);
 
 /* Validation function prototypes */
 static int isValidField(const char *value, size_t maxLength);
@@ -51,7 +53,7 @@ int getNextUserId(void)
     char line[1024];
     int maxId = 1000;
 
-    fp = fopen("database/users.txt", "r");
+    fp = fopen("database/users.csv", "r");
     if (fp == NULL)
     {
         return -1;
@@ -61,7 +63,7 @@ int getNextUserId(void)
     {
         char *fields[10];
         int id;
-        if (splitPipeLine(line, fields, 10) == 10 && parseUserId(fields[0], &id))
+        if (splitCsvLine(line, fields, 10) == 10 && parseUserId(fields[0], &id))
         {
             if (id > maxId)
             {
@@ -95,7 +97,7 @@ int emailExists(const char *email)
     FILE *fp;
     char line[1024];
 
-    fp = fopen("database/users.txt", "r");
+    fp = fopen("database/users.csv", "r");
     if (fp == NULL)
     {
         return -1;
@@ -104,7 +106,7 @@ int emailExists(const char *email)
     while (fgets(line, sizeof(line), fp) != NULL)
     {
         char *fields[10];
-        if (splitPipeLine(line, fields, 10) == 10 && equalsIgnoreCase(fields[2], email))
+        if (splitCsvLine(line, fields, 10) == 10 && equalsIgnoreCase(fields[2], email))
         {
             fclose(fp);
             return 1;
@@ -183,26 +185,30 @@ int saveUser(
         return -1;
     }
 
-    fp = fopen("database/users.txt", "a");
+    fp = fopen("database/users.csv", "a");
     if (fp == NULL)
         return -1;
 
-    if (fprintf(
-            fp,
-            "%d|%s|%s|%s|%s|%s|%s|%s|%s|%s\n",
-            user.id,
-            user.name,
-            user.email,
-            user.password,
-            user.phone,
-            user.role,
-            user.status,
-            user.bestFriend,
-            user.hobby,
-            user.favouriteColor) < 0)
     {
-        fclose(fp);
-        return -1;
+        char idStr[20];
+        const char *row[10];
+        snprintf(idStr, sizeof(idStr), "%d", user.id);
+        row[0] = idStr;
+        row[1] = user.name;
+        row[2] = user.email;
+        row[3] = user.password;
+        row[4] = user.phone;
+        row[5] = user.role;
+        row[6] = user.status;
+        row[7] = user.bestFriend;
+        row[8] = user.hobby;
+        row[9] = user.favouriteColor;
+
+        if (!writeCsvRow(fp, row, 10))
+        {
+            fclose(fp);
+            return -1;
+        }
     }
 
     if (fclose(fp) != 0)
@@ -232,7 +238,7 @@ int getUserByEmail(
     FILE *fp;
     char line[1024];
 
-    fp = fopen("database/users.txt", "r");
+    fp = fopen("database/users.csv", "r");
     if (fp == NULL)
     {
         return -1;
@@ -241,7 +247,7 @@ int getUserByEmail(
     while (fgets(line, sizeof(line), fp) != NULL)
     {
         char *fields[10];
-        int count = splitPipeLine(line, fields, 10);
+        int count = splitCsvLine(line, fields, 10);
 
         if (count != 10)
         {
@@ -303,7 +309,7 @@ int getUserById(
     FILE *fp;
     char line[1024];
 
-    fp = fopen("database/users.txt", "r");
+    fp = fopen("database/users.csv", "r");
     if (fp == NULL)
     {
         return -1;
@@ -314,7 +320,7 @@ int getUserById(
         char *fields[10];
         int userId;
 
-        if (splitPipeLine(line, fields, 10) != 10)
+        if (splitCsvLine(line, fields, 10) != 10)
         {
             continue;
         }
@@ -361,7 +367,7 @@ static int rewriteUserField(int targetId, int fieldIndex, const char *newValue)
     char line[1024];
     int found = 0;
 
-    fp = fopen("database/users.txt", "r");
+    fp = fopen("database/users.csv", "r");
     if (fp == NULL)
     {
         return 0;
@@ -381,15 +387,17 @@ static int rewriteUserField(int targetId, int fieldIndex, const char *newValue)
         int userId;
 
         strcpy(copy, line);
-        if (splitPipeLine(copy, fields, 10) == 10 &&
+        if (splitCsvLine(copy, fields, 10) == 10 &&
             parseUserId(fields[0], &userId) &&
             userId == targetId)
         {
+            const char *row[10];
+            int i;
             found = 1;
             fields[fieldIndex] = (char *)newValue;
-            if (fprintf(tmp, "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n",
-                        fields[0], fields[1], fields[2], fields[3], fields[4],
-                        fields[5], fields[6], fields[7], fields[8], fields[9]) < 0)
+            for (i = 0; i < 10; i++)
+                row[i] = fields[i];
+            if (!writeCsvRow(tmp, row, 10))
             {
                 fclose(fp);
                 fclose(tmp);
@@ -422,7 +430,7 @@ static int rewriteUserField(int targetId, int fieldIndex, const char *newValue)
         return 0;
     }
 
-    return replaceFileWithTemp("database/users.tmp", "database/users.txt");
+    return replaceFileWithTemp("database/users.tmp", "database/users.csv");
 }
 
 
@@ -438,7 +446,7 @@ int migrateUserCredentials(void)
     char line[2048];
     int success = 1;
 
-    fp = fopen("database/users.txt", "r");
+    fp = fopen("database/users.csv", "r");
     if (fp == NULL)
         return 0;
 
@@ -451,8 +459,10 @@ int migrateUserCredentials(void)
 
     while (fgets(line, sizeof(line), fp) != NULL)
     {
+        char parseLine[2048];
         char *fields[10];
         char *hashFields[4];
+        char *outputFields[10];
         char hashes[4][128];
         int count;
         int i;
@@ -464,17 +474,19 @@ int migrateUserCredentials(void)
         }
 
         if (line[0] == '\n' || line[0] == '\r')
-        {
-            if (fputs(line, tmp) == EOF)
-                success = 0;
-
-            if (!success)
-                break;
-
             continue;
-        }
 
-        count = splitPipeLine(line, fields, 10);
+        strcpy(parseLine, line);
+
+        /* Try the existing pipe-delimited format first. */
+        count = splitPipeLine(parseLine, fields, 10);
+
+        /* If it isn't a valid 10-field pipe record, try CSV. */
+        if (count != 10)
+        {
+            strcpy(parseLine, line);
+            count = splitCsvLine(parseLine, fields, 10);
+        }
 
         if (count != 10)
         {
@@ -482,10 +494,10 @@ int migrateUserCredentials(void)
             break;
         }
 
-        hashFields[0] = fields[3]; /* Password */
-        hashFields[1] = fields[7]; /* Best friend */
-        hashFields[2] = fields[8]; /* Hobby */
-        hashFields[3] = fields[9]; /* Favourite colour */
+        hashFields[0] = fields[3];
+        hashFields[1] = fields[7];
+        hashFields[2] = fields[8];
+        hashFields[3] = fields[9];
 
         for (i = 0; i < 4; i++)
         {
@@ -507,12 +519,33 @@ int migrateUserCredentials(void)
         if (!success)
             break;
 
-        if (fprintf(
-                tmp,
-                "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n",
-                fields[0], fields[1], fields[2], hashFields[0],
-                fields[4], fields[5], fields[6], hashFields[1],
-                hashFields[2], hashFields[3]) < 0)
+        outputFields[0] = fields[0];
+        outputFields[1] = fields[1];
+        outputFields[2] = fields[2];
+        outputFields[3] = hashFields[0];
+        outputFields[4] = fields[4];
+        outputFields[5] = fields[5];
+        outputFields[6] = fields[6];
+        outputFields[7] = hashFields[1];
+        outputFields[8] = hashFields[2];
+        outputFields[9] = hashFields[3];
+
+        for (i = 0; i < 10; i++)
+        {
+            if (i > 0 && fputc(',', tmp) == EOF)
+            {
+                success = 0;
+                break;
+            }
+
+            if (!writeCsvField(tmp, outputFields[i]))
+            {
+                success = 0;
+                break;
+            }
+        }
+
+        if (!success || fputc('\n', tmp) == EOF)
         {
             success = 0;
             break;
@@ -536,9 +569,8 @@ int migrateUserCredentials(void)
 
     return replaceFileWithTemp(
         "database/users.tmp",
-        "database/users.txt");
+        "database/users.csv");
 }
-
 
 int updateUserPassword(int userId, const char *newPassword)
 {
@@ -574,7 +606,7 @@ int updateUserStatus(int userId, const char *newStatus)
 
 void listAllUsers(void)
 {
-    FILE *fp = fopen("database/users.txt", "r");
+    FILE *fp = fopen("database/users.csv", "r");
     char line[1024];
     int count = 0;
 
@@ -591,7 +623,7 @@ void listAllUsers(void)
     while (fgets(line, sizeof(line), fp) != NULL)
     {
         char *fields[10];
-        if (splitPipeLine(line, fields, 10) == 10)
+        if (splitCsvLine(line, fields, 10) == 10)
         {
             printf("%-6s | %-20.20s | %-25.25s | %-15.15s | %-14.14s | %-8s\n",
                    fields[0], fields[1], fields[2], fields[4], fields[5], fields[6]);

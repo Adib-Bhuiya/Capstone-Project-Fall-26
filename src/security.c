@@ -12,6 +12,7 @@
 #define HASH_SIZE 32
 #define HASH_TEXT_SIZE 128
 
+int readPassword(const char *prompt, char *output, int size);
 int readString(const char *prompt, char *output, int size);
 int updateUserPassword(int userId, const char *newPassword);
 int updateUserStatus(int userId, const char *newStatus);
@@ -317,7 +318,7 @@ void handleAccountRecovery(
 
         while (1)
         {
-            if (!readInputLoop("Enter new password (min 6 chars): ", newPassword, sizeof(newPassword)))
+            if (!readPassword("Enter new password (min 6 chars): ", newPassword, sizeof(newPassword)))
             {
                 printf("\nPassword change cancelled.\n");
                 return;
@@ -327,7 +328,7 @@ void handleAccountRecovery(
                 printf("Password must be at least 6 characters.\n");
                 continue;
             }
-            if (!readInputLoop("Confirm new password: ", confirmPassword, sizeof(confirmPassword)))
+            if (!readPassword("Confirm new password: ", confirmPassword, sizeof(confirmPassword)))
             {
                 printf("\nPassword change cancelled.\n");
                 return;

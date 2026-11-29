@@ -3,7 +3,8 @@
 #include <string.h>
 
 /* External helpers */
-int splitPipeLine(char *line, char *fields[], int maxFields);
+int splitCsvLine(char *line, char *fields[], int maxFields);
+int writeCsvRow(FILE *fp, const char *fields[], int fieldCount);
 int replaceFileWithTemp(const char *tempPath, const char *targetPath);
 void getCurrentDate(char *out, size_t size);
 
@@ -63,7 +64,7 @@ static int parseTicketId(const char *str, int *outId)
 
 static int getNextTicketId(void)
 {
-    FILE *fp = fopen("database/tickets.txt", "r");
+    FILE *fp = fopen("database/tickets.csv", "r");
     char line[512];
     int maxId = 7000;
 
@@ -76,7 +77,7 @@ static int getNextTicketId(void)
     {
         char *fields[4];
         int id;
-        if (splitPipeLine(line, fields, 4) == 4 && parseTicketId(fields[0], &id))
+        if (splitCsvLine(line, fields, 4) == 4 && parseTicketId(fields[0], &id))
         {
             if (id > maxId)
             {
@@ -91,7 +92,7 @@ static int getNextTicketId(void)
 
 int displayTicketByBookingId(int bookingId)
 {
-    FILE *fp = fopen("database/tickets.txt", "r");
+    FILE *fp = fopen("database/tickets.csv", "r");
     char line[512];
     int ticketId = 0;
     char issuedDate[20] = "";
@@ -119,7 +120,7 @@ int displayTicketByBookingId(int bookingId)
     while (fgets(line, sizeof(line), fp) != NULL)
     {
         char *fields[4];
-        if (splitPipeLine(line, fields, 4) == 4 && atoi(fields[1]) == bookingId)
+        if (splitCsvLine(line, fields, 4) == 4 && atoi(fields[1]) == bookingId)
         {
             ticketId = atoi(fields[0]);
             if (strlen(fields[2]) < sizeof(issuedDate)) strcpy(issuedDate, fields[2]);
@@ -187,16 +188,27 @@ int issueTicket(int bookingId)
     }
 
     getCurrentDate(issuedDate, sizeof(issuedDate));
-    fp = fopen("database/tickets.txt", "a");
+    fp = fopen("database/tickets.csv", "a");
     if (fp == NULL)
     {
         return 0;
     }
 
-    if (fprintf(fp, "%d|%d|%s|ACTIVE\n", ticketId, bookingId, issuedDate) < 0)
     {
-        fclose(fp);
-        return 0;
+        char tIdStr[20], bIdStr[20];
+        const char *row[4];
+        snprintf(tIdStr, sizeof(tIdStr), "%d", ticketId);
+        snprintf(bIdStr, sizeof(bIdStr), "%d", bookingId);
+        row[0] = tIdStr;
+        row[1] = bIdStr;
+        row[2] = issuedDate;
+        row[3] = "ACTIVE";
+
+        if (!writeCsvRow(fp, row, 4))
+        {
+            fclose(fp);
+            return 0;
+        }
     }
 
     fclose(fp);
@@ -206,7 +218,7 @@ int issueTicket(int bookingId)
 
 int cancelTicketByBookingId(int bookingId)
 {
-    FILE *fp = fopen("database/tickets.txt", "r");
+    FILE *fp = fopen("database/tickets.csv", "r");
     FILE *tmp = fopen("database/tickets.tmp", "w");
     char line[512];
     int found = 0;
@@ -223,10 +235,21 @@ int cancelTicketByBookingId(int bookingId)
         char copy[512];
         char *fields[4];
         strcpy(copy, line);
-        if (splitPipeLine(copy, fields, 4) == 4 && atoi(fields[1]) == bookingId)
+        if (splitCsvLine(copy, fields, 4) == 4 && atoi(fields[1]) == bookingId)
         {
+            const char *row[4];
             found = 1;
-            fprintf(tmp, "%s|%s|%s|CANCELLED\n", fields[0], fields[1], fields[2]);
+            row[0] = fields[0];
+            row[1] = fields[1];
+            row[2] = fields[2];
+            row[3] = "CANCELLED";
+            if (!writeCsvRow(tmp, row, 4))
+            {
+                fclose(fp);
+                fclose(tmp);
+                remove("database/tickets.tmp");
+                return 0;
+            }
         }
         else
         {
@@ -235,7 +258,7 @@ int cancelTicketByBookingId(int bookingId)
     }
 
     fclose(fp);
-    if (fclose(tmp) != 0 || !found || !replaceFileWithTemp("database/tickets.tmp", "database/tickets.txt"))
+    if (fclose(tmp) != 0 || !found || !replaceFileWithTemp("database/tickets.tmp", "database/tickets.csv"))
     {
         remove("database/tickets.tmp");
         return 0;

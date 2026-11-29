@@ -5,7 +5,8 @@
 /* External helpers */
 int readString(const char *prompt, char *output, int size);
 int readInteger(const char *prompt, int min, int max);
-int splitPipeLine(char *line, char *fields[], int maxFields);
+int splitCsvLine(char *line, char *fields[], int maxFields);
+int writeCsvRow(FILE *fp, const char *fields[], int fieldCount);
 int replaceFileWithTemp(const char *tempPath, const char *targetPath);
 int isBusReferencedByTrip(int busId);
 
@@ -31,7 +32,7 @@ static int parseBusId(const char *str, int *outId)
 
 static int getNextBusId(void)
 {
-    FILE *fp = fopen("database/buses.txt", "r");
+    FILE *fp = fopen("database/buses.csv", "r");
     char line[512];
     int maxId = 2000;
 
@@ -44,7 +45,7 @@ static int getNextBusId(void)
     {
         char *fields[5];
         int id;
-        if (splitPipeLine(line, fields, 5) == 5 && parseBusId(fields[0], &id))
+        if (splitCsvLine(line, fields, 5) == 5 && parseBusId(fields[0], &id))
         {
             if (id > maxId)
             {
@@ -59,7 +60,7 @@ static int getNextBusId(void)
 
 static int busNumberExists(const char *busNumber, int excludeId)
 {
-    FILE *fp = fopen("database/buses.txt", "r");
+    FILE *fp = fopen("database/buses.csv", "r");
     char line[512];
 
     if (fp == NULL)
@@ -71,7 +72,7 @@ static int busNumberExists(const char *busNumber, int excludeId)
     {
         char *fields[5];
         int id;
-        if (splitPipeLine(line, fields, 5) == 5 && parseBusId(fields[0], &id))
+        if (splitCsvLine(line, fields, 5) == 5 && parseBusId(fields[0], &id))
         {
             if (id != excludeId && strcmp(fields[2], busNumber) == 0)
             {
@@ -95,7 +96,7 @@ int getBusById(
     char *busType,
     size_t busTypeSize)
 {
-    FILE *fp = fopen("database/buses.txt", "r");
+    FILE *fp = fopen("database/buses.csv", "r");
     char line[512];
 
     if (fp == NULL)
@@ -107,7 +108,7 @@ int getBusById(
     {
         char *fields[5];
         int id;
-        if (splitPipeLine(line, fields, 5) == 5 && parseBusId(fields[0], &id))
+        if (splitCsvLine(line, fields, 5) == 5 && parseBusId(fields[0], &id))
         {
             if (id == targetId)
             {
@@ -137,7 +138,7 @@ int busExists(int busId)
 
 void listBuses(void)
 {
-    FILE *fp = fopen("database/buses.txt", "r");
+    FILE *fp = fopen("database/buses.csv", "r");
     char line[512];
     int count = 0;
 
@@ -154,7 +155,7 @@ void listBuses(void)
     while (fgets(line, sizeof(line), fp) != NULL)
     {
         char *fields[5];
-        if (splitPipeLine(line, fields, 5) == 5)
+        if (splitCsvLine(line, fields, 5) == 5)
         {
             printf("%-6s | %-20.20s | %-15.15s | %-6s | %-15.15s\n",
                    fields[0], fields[1], fields[2], fields[3], fields[4]);
@@ -218,18 +219,30 @@ void addBus(void)
         return;
     }
 
-    fp = fopen("database/buses.txt", "a");
+    fp = fopen("database/buses.csv", "a");
     if (fp == NULL)
     {
         printf("Error: Could not open buses database.\n");
         return;
     }
 
-    if (fprintf(fp, "%d|%s|%s|%d|%s\n", id, name, busNumber, totalSeats, busType) < 0)
     {
-        fclose(fp);
-        printf("Error: Failed to save bus.\n");
-        return;
+        char idStr[20], seatsStr[20];
+        const char *row[5];
+        snprintf(idStr, sizeof(idStr), "%d", id);
+        snprintf(seatsStr, sizeof(seatsStr), "%d", totalSeats);
+        row[0] = idStr;
+        row[1] = name;
+        row[2] = busNumber;
+        row[3] = seatsStr;
+        row[4] = busType;
+
+        if (!writeCsvRow(fp, row, 5))
+        {
+            fclose(fp);
+            printf("Error: Failed to save bus.\n");
+            return;
+        }
     }
 
     fclose(fp);
@@ -295,7 +308,7 @@ void editBus(void)
         return;
     }
 
-    fp = fopen("database/buses.txt", "r");
+    fp = fopen("database/buses.csv", "r");
     tmp = fopen("database/buses.tmp", "w");
     if (fp == NULL || tmp == NULL)
     {
@@ -312,10 +325,26 @@ void editBus(void)
         int id;
 
         strcpy(copy, line);
-        if (splitPipeLine(copy, fields, 5) == 5 && parseBusId(fields[0], &id) && id == targetId)
+        if (splitCsvLine(copy, fields, 5) == 5 && parseBusId(fields[0], &id) && id == targetId)
         {
+            char idStr[20], seatsStr[20];
+            const char *row[5];
             found = 1;
-            fprintf(tmp, "%d|%s|%s|%d|%s\n", targetId, name, busNumber, totalSeats, busType);
+            snprintf(idStr, sizeof(idStr), "%d", targetId);
+            snprintf(seatsStr, sizeof(seatsStr), "%d", totalSeats);
+            row[0] = idStr;
+            row[1] = name;
+            row[2] = busNumber;
+            row[3] = seatsStr;
+            row[4] = busType;
+            if (!writeCsvRow(tmp, row, 5))
+            {
+                fclose(fp);
+                fclose(tmp);
+                remove("database/buses.tmp");
+                printf("Error: Failed to update bus record.\n");
+                return;
+            }
         }
         else
         {
@@ -324,7 +353,7 @@ void editBus(void)
     }
 
     fclose(fp);
-    if (fclose(tmp) != 0 || !found || !replaceFileWithTemp("database/buses.tmp", "database/buses.txt"))
+    if (fclose(tmp) != 0 || !found || !replaceFileWithTemp("database/buses.tmp", "database/buses.csv"))
     {
         remove("database/buses.tmp");
         printf("Error: Failed to update bus record.\n");
@@ -361,7 +390,7 @@ void deleteBus(void)
         return;
     }
 
-    fp = fopen("database/buses.txt", "r");
+    fp = fopen("database/buses.csv", "r");
     tmp = fopen("database/buses.tmp", "w");
     if (fp == NULL || tmp == NULL)
     {
@@ -378,7 +407,7 @@ void deleteBus(void)
         int id;
 
         strcpy(copy, line);
-        if (splitPipeLine(copy, fields, 5) == 5 && parseBusId(fields[0], &id) && id == targetId)
+        if (splitCsvLine(copy, fields, 5) == 5 && parseBusId(fields[0], &id) && id == targetId)
         {
             found = 1;
             continue;
@@ -387,7 +416,7 @@ void deleteBus(void)
     }
 
     fclose(fp);
-    if (fclose(tmp) != 0 || !found || !replaceFileWithTemp("database/buses.tmp", "database/buses.txt"))
+    if (fclose(tmp) != 0 || !found || !replaceFileWithTemp("database/buses.tmp", "database/buses.csv"))
     {
         remove("database/buses.tmp");
         printf("Error: Failed to delete bus.\n");

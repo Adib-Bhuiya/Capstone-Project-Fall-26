@@ -2,6 +2,7 @@
 #include <string.h>
 #include <stdlib.h>
 
+int readPassword(const char *prompt, char *output, int size);
 int verifySecret(const char *secret, const char *storedHash);
 
 int getUserByEmail(
@@ -82,8 +83,8 @@ void registerCustomer(void)
     if (!readRegistrationField("Enter your email: ", email, sizeof(email)))
         return;
 
-    if (!readRegistrationField("Enter your password (min 6 chars): ", password, sizeof(password)))
-        return;
+    if (!readPassword("Enter your password (min 6 chars): ", password, sizeof(password)))
+    return;
 
     if (!readRegistrationField("Enter your phone: ", phone, sizeof(phone)))
         return;
@@ -197,7 +198,7 @@ int loginUser(
 
     while (attempts < maxAttempts)
     {
-        if (!readRegistrationField("Enter your password: ", enteredPassword, sizeof(enteredPassword)))
+        if (!readPassword("Enter your password: ", enteredPassword, sizeof(enteredPassword)))
             return 0;
 
         if (verifySecret(enteredPassword, storedPassword))

@@ -4,6 +4,8 @@
 #include <limits.h>
 #include <string.h>
 #include <time.h>
+#include <termios.h>
+#include <unistd.h>
 
 void showMessage(void)
 {
@@ -49,6 +51,110 @@ int readString(const char *prompt, char *output, int size)
     if (output[0] == '\0')
     {
         printf("Input cannot be empty.\n");
+        return 0;
+    }
+
+    return 1;
+}
+
+int readPassword(const char *prompt, char *output, int size)
+{
+    struct termios oldSettings;
+    struct termios newSettings;
+    int isTty = isatty(STDIN_FILENO);
+    int visible = 0;
+    int len = 0;
+    int ch;
+
+    if (output == NULL || size <= 0)
+        return 0;
+
+    if (isTty)
+    {
+        if (tcgetattr(STDIN_FILENO, &oldSettings) != 0)
+            return 0;
+
+        newSettings = oldSettings;
+        newSettings.c_lflag &= (tcflag_t)~(ECHO | ICANON);
+        newSettings.c_cc[VMIN] = 1;
+        newSettings.c_cc[VTIME] = 0;
+
+        if (tcsetattr(STDIN_FILENO, TCSAFLUSH, &newSettings) != 0)
+            return 0;
+    }
+
+    printf("%s", prompt);
+    fflush(stdout);
+
+    while (1)
+    {
+        ch = getchar();
+
+        if (ch == EOF)
+        {
+            if (isTty)
+                tcsetattr(STDIN_FILENO, TCSAFLUSH, &oldSettings);
+            printf("\n");
+            return 0;
+        }
+
+        if (ch == '\n' || ch == '\r')
+        {
+            output[len] = '\0';
+            printf("\n");
+            break;
+        }
+
+        if (ch == '\t')
+        {
+            // Toggle visibility flag
+            visible = !visible;
+            // Erase current line and reprint the prompt + buffer according to new state
+            // \r moves cursor to line start, \x1b[K clears to end of line
+            printf("\r\x1b[K");
+            printf("%s", prompt);
+            if (visible && len > 0)
+            {
+                fwrite(output, 1, len, stdout);
+            }
+            fflush(stdout);
+            continue;
+        }
+
+        if (ch == '\b' || ch == 127)
+        {
+            if (len > 0)
+            {
+                len--;
+                if (isTty && visible)
+                {
+                    printf("\b \b");
+                    fflush(stdout);
+                }
+            }
+            continue;
+        }
+
+        if (ch >= 32 && ch <= 126)
+        {
+            if (len < size - 1)
+            {
+                output[len++] = (char)ch;
+                if (isTty && visible)
+                {
+                    putchar(ch);
+                    fflush(stdout);
+                }
+            }
+        }
+    }
+
+    if (isTty && tcsetattr(STDIN_FILENO, TCSAFLUSH, &oldSettings) != 0)
+        return 0;
+
+    if (output[0] == '\0')
+    {
+        printf("Password cannot be empty.\n");
         return 0;
     }
 
@@ -172,6 +278,151 @@ int splitPipeLine(char *line, char *fields[], int maxFields)
     }
 
     return count;
+}
+
+int splitCsvLine(char *line, char *fields[], int maxFields)
+{
+    char *read;
+    char *write;
+    int count = 0;
+
+    if (line == NULL || fields == NULL || maxFields <= 0)
+        return 0;
+
+    line[strcspn(line, "\r\n")] = '\0';
+
+    read = line;
+    write = line;
+
+    while (1)
+    {
+        if (count >= maxFields)
+            return -1;
+
+        fields[count++] = write;
+
+        if (*read == '"')
+        {
+            int closed = 0;
+            read++;
+
+            while (*read != '\0')
+            {
+                if (*read == '"')
+                {
+                    if (*(read + 1) == '"')
+                    {
+                        *write++ = '"';
+                        read += 2;
+                    }
+                    else
+                    {
+                        read++;
+                        closed = 1;
+                        break;
+                    }
+                }
+                else
+                {
+                    *write++ = *read++;
+                }
+            }
+
+            if (!closed)
+                return -1;
+
+            if (*read != ',' && *read != '\0')
+                return -1;
+        }
+        else
+        {
+            while (*read != ',' && *read != '\0')
+            {
+                if (*read == '"')
+                    return -1;
+
+                *write++ = *read++;
+            }
+        }
+
+        if (*read == '\0')
+        {
+            *write = '\0';
+            break;
+        }
+
+        read++; /* Skip comma */
+        *write++ = '\0';
+
+        if (*read == '\0')
+        {
+            if (count >= maxFields)
+                return -1;
+
+            fields[count++] = write;
+            *write = '\0';
+            break;
+        }
+    }
+
+    return count;
+}
+
+int writeCsvField(FILE *fp, const char *field)
+{
+    const char *p;
+    int needsQuotes = 0;
+
+    if (fp == NULL || field == NULL)
+        return 0;
+
+    for (p = field; *p != '\0'; p++)
+    {
+        if (*p == ',' || *p == '"' || *p == '\n' || *p == '\r')
+        {
+            needsQuotes = 1;
+            break;
+        }
+    }
+
+    if (needsQuotes && fputc('"', fp) == EOF)
+        return 0;
+
+    for (p = field; *p != '\0'; p++)
+    {
+        if (*p == '"' && fputc('"', fp) == EOF)
+            return 0;
+
+        if (fputc(*p, fp) == EOF)
+            return 0;
+    }
+
+    if (needsQuotes && fputc('"', fp) == EOF)
+        return 0;
+
+    return 1;
+}
+
+int writeCsvRow(FILE *fp, const char *fields[], int fieldCount)
+{
+    int i;
+
+    if (fp == NULL || fields == NULL || fieldCount <= 0)
+        return 0;
+
+    for (i = 0; i < fieldCount; i++)
+    {
+        if (i > 0 && fputc(',', fp) == EOF)
+            return 0;
+
+        if (!writeCsvField(fp, fields[i] != NULL ? fields[i] : ""))
+            return 0;
+    }
+
+    if (fputc('\n', fp) == EOF)
+        return 0;
+
+    return 1;
 }
 
 static int isLeapYear(int year)

@@ -2,9 +2,10 @@
 #include <string.h>
 
 /* External helpers */
+int readPassword(const char *prompt, char *output, int size);
 int readString(const char *prompt, char *output, int size);
 int readInteger(const char *prompt, int min, int max);
-int splitPipeLine(char *line, char *fields[], int maxFields);
+
 
 int userExistsByIdAndRole(int targetId, const char *requiredRole);
 int getUserById(
@@ -77,7 +78,7 @@ static void createStaffAccount(int adminId)
 
     if (!readString("Enter full name: ", name, sizeof(name))) return;
     if (!readString("Enter email: ", email, sizeof(email))) return;
-    if (!readString("Enter password (min 6 chars): ", password, sizeof(password))) return;
+    if (!readPassword("Enter password (min 6 chars): ", password, sizeof(password))) return;
     if (!readString("Enter phone (7-15 digits): ", phone, sizeof(phone))) return;
     if (!readString("Security Q1 - Who is your best friend? ", bestFriend, sizeof(bestFriend))) return;
     if (!readString("Security Q2 - What is your hobby? ", hobby, sizeof(hobby))) return;
@@ -239,17 +240,17 @@ static int countFileLines(const char *path)
 
 static void generateSystemReport(void)
 {
-    int users = countFileLines("database/users.txt");
-    int buses = countFileLines("database/buses.txt");
-    int routes = countFileLines("database/routes.txt");
-    int trips = countFileLines("database/trips.txt");
-    int bookings = countFileLines("database/bookings.txt");
-    int payments = countFileLines("database/payments.txt");
-    int tickets = countFileLines("database/tickets.txt");
+    int users = countFileLines("database/users.csv");
+    int buses = countFileLines("database/buses.csv");
+    int routes = countFileLines("database/routes.csv");
+    int trips = countFileLines("database/trips.csv");
+    int bookings = countFileLines("database/bookings.csv");
+    int payments = countFileLines("database/payments.csv");
+    int tickets = countFileLines("database/tickets.csv");
 
     printf("\n========== SYSTEM INFORMATION & REPORT ==========\n");
     printf("System Name     : Transport Booking System (C99 CLI)\n");
-    printf("Storage Backend : Pipe-delimited Text Files (database/*.txt)\n");
+    printf("Storage Backend : Pipe-delimited Text Files (database/*.csv)\n");
     printf("-------------------------------------------------\n");
     printf("Total Users     : %d\n", users);
     printf("Total Buses     : %d\n", buses);

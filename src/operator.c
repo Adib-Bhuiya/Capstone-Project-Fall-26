@@ -3,7 +3,7 @@
 
 /* External helpers */
 int readInteger(const char *prompt, int min, int max);
-int splitPipeLine(char *line, char *fields[], int maxFields);
+int splitCsvLine(char *line, char *fields[], int maxFields);
 int userExistsByIdAndRole(int targetId, const char *requiredRole);
 
 void createTrip(void);
@@ -19,13 +19,13 @@ static void viewOperationalSummary(void)
     char line[512];
     int totalTrips = 0, scheduled = 0, inTransit = 0, completed = 0, delayed = 0;
 
-    fp = fopen("database/trips.txt", "r");
+    fp = fopen("database/trips.csv", "r");
     if (fp != NULL)
     {
         while (fgets(line, sizeof(line), fp) != NULL)
         {
             char *fields[9];
-            if (splitPipeLine(line, fields, 9) == 9)
+            if (splitCsvLine(line, fields, 9) == 9)
             {
                 totalTrips++;
                 if (strcmp(fields[8], "SCHEDULED") == 0) scheduled++;
