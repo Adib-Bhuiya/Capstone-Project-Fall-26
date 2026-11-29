@@ -7,6 +7,45 @@
 #include <termios.h>
 #include <unistd.h>
 
+
+int isStrongPassword(const char *password)
+{
+    int hasUpper = 0;
+    int hasLower = 0;
+    int hasDigit = 0;
+    int hasSpecial = 0;
+    size_t i;
+    size_t length;
+
+    if (password == NULL)
+        return 0;
+
+    length = strlen(password);
+
+    if (length < 8)
+        return 0;
+
+    for (i = 0; i < length; i++)
+    {
+        unsigned char ch = (unsigned char)password[i];
+
+        if (ch >= 'A' && ch <= 'Z')
+            hasUpper = 1;
+        else if (ch >= 'a' && ch <= 'z')
+            hasLower = 1;
+        else if (ch >= '0' && ch <= '9')
+            hasDigit = 1;
+        else if ((ch >= 33 && ch <= 47) ||
+                 (ch >= 58 && ch <= 64) ||
+                 (ch >= 91 && ch <= 96) ||
+                 (ch >= 123 && ch <= 126))
+            hasSpecial = 1;
+    }
+
+    return hasUpper && hasLower && hasDigit && hasSpecial;
+}
+
+
 void showMessage(void)
 {
     printf("\n================================\n");
@@ -159,6 +198,26 @@ int readPassword(const char *prompt, char *output, int size)
     }
 
     return 1;
+}
+
+int readStrongPassword(const char *prompt, char *output, int size)
+{
+    while (1)
+    {
+        if (!readPassword(prompt, output, size))
+            return 0;
+
+        if (isStrongPassword(output))
+            return 1;
+
+        printf("\nPassword requirements not satisfied.\n");
+        printf("- Minimum 8 characters\n");
+        printf("- At least one uppercase letter (A-Z)\n");
+        printf("- At least one lowercase letter (a-z)\n");
+        printf("- At least one number (0-9)\n");
+        printf("- At least one special character (@, #, !, etc.)\n");
+        printf("Please try again.\n\n");
+    }
 }
 
 int readInteger(const char *prompt, int min, int max)

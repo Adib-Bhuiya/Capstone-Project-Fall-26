@@ -2,6 +2,7 @@
 #include <string.h>
 
 /* External helpers */
+void changePassword(int userId);
 int readInteger(const char *prompt, int min, int max);
 int userExistsByIdAndRole(int targetId, const char *requiredRole);
 void listTripsForDriver(int driverId);
@@ -124,16 +125,17 @@ void driverDashboard(int driverId, const char *name)
         printf("2. View Assigned Bus & Route Details\n");
         printf("3. View Passenger List for Assigned Trip\n");
         printf("4. Update Trip Status\n");
-        printf("5. Logout\n");
+        printf("5. Change Password\n");
+        printf("6. Logout\n");
         printf("===========================================\n");
 
-        choice = readInteger("Enter your choice: ", 1, 5);
-        if (choice == -1 || choice == 5)
+        choice = readInteger("Enter your choice: ", 1, 6);
+
+        if (choice == -1 || choice == 6)
         {
             printf("Logging out...\n");
             return;
         }
-
         switch (choice)
         {
         case 1:
@@ -147,6 +149,9 @@ void driverDashboard(int driverId, const char *name)
             break;
         case 4:
             updateTripStatusForDriver(driverId);
+            break;
+        case 5:
+            changePassword(driverId);
             break;
         }
     }

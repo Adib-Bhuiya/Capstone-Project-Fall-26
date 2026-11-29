@@ -4,6 +4,7 @@
 #include <ctype.h>
 
 /* External helpers */
+int isStrongPassword(const char *password);
 int splitPipeLine(char *line, char *fields[], int maxFields);
 int replaceFileWithTemp(const char *tempPath, const char *targetPath);
 int splitCsvLine(char *line, char *fields[], int maxFields);
@@ -21,7 +22,8 @@ int hashSecret(
     const char *secret,
     char *output,
     size_t outputSize);
-typedef struct {
+typedef struct
+{
     int id;
     char name[100];
     char email[100];
@@ -147,10 +149,16 @@ int saveUser(
     {
         return -1;
     }
-
-    if (strlen(password) < 6)
+    if (!isStrongPassword(password))
+    {
+        printf("\nPassword must meet all security requirements:\n");
+        printf("- At least 8 characters\n");
+        printf("- At least one uppercase letter\n");
+        printf("- At least one lowercase letter\n");
+        printf("- At least one number\n");
+        printf("- At least one special character\n");
         return -1;
-
+    }
     if (!isValidEmail(email) ||
         !isValidPhone(phone) ||
         !isValidRole(role) ||
@@ -347,6 +355,52 @@ int getUserById(
     return 0;
 }
 
+
+int getUserPasswordHashById(
+    int targetId,
+    char *passwordHash,
+    size_t hashSize)
+{
+    FILE *fp;
+    char line[1024];
+
+    if (passwordHash == NULL || hashSize == 0)
+        return -1;
+
+    passwordHash[0] = '\0';
+
+    fp = fopen("database/users.csv", "r");
+
+    if (fp == NULL)
+        return -1;
+
+    while (fgets(line, sizeof(line), fp) != NULL)
+    {
+        char *fields[10];
+        int userId;
+
+        if (splitCsvLine(line, fields, 10) != 10)
+            continue;
+
+        if (parseUserId(fields[0], &userId) && userId == targetId)
+        {
+            if (strlen(fields[3]) >= hashSize)
+            {
+                fclose(fp);
+                return -1;
+            }
+
+            strcpy(passwordHash, fields[3]);
+            fclose(fp);
+            return 1;
+        }
+    }
+
+    fclose(fp);
+    return 0;
+}
+
+
 int userExistsByIdAndRole(int targetId, const char *requiredRole)
 {
     char role[20];
@@ -432,7 +486,6 @@ static int rewriteUserField(int targetId, int fieldIndex, const char *newValue)
 
     return replaceFileWithTemp("database/users.tmp", "database/users.csv");
 }
-
 
 static int isPbkdf2Hash(const char *value)
 {
@@ -575,10 +628,10 @@ int migrateUserCredentials(void)
 int updateUserPassword(int userId, const char *newPassword)
 {
     char passwordHash[128];
-
     if (!isValidField(newPassword, 100) ||
-        strlen(newPassword) < 6)
+        !isStrongPassword(newPassword))
     {
+        printf("\nPassword does not meet the security requirements.\n");
         return 0;
     }
 
@@ -593,7 +646,6 @@ int updateUserPassword(int userId, const char *newPassword)
 
     return rewriteUserField(userId, 3, passwordHash);
 }
-
 
 int updateUserStatus(int userId, const char *newStatus)
 {

@@ -12,11 +12,16 @@
 #define HASH_SIZE 32
 #define HASH_TEXT_SIZE 128
 
+int readStrongPassword(const char *prompt, char *output, int size);
 int readPassword(const char *prompt, char *output, int size);
 int readString(const char *prompt, char *output, int size);
 int updateUserPassword(int userId, const char *newPassword);
 int updateUserStatus(int userId, const char *newStatus);
 int verifySecret(const char *secret, const char *storedHash);
+int getUserPasswordHashById(
+    int targetId,
+    char *passwordHash,
+    size_t hashSize);
 
 static void bytesToHex(
     const unsigned char *input,
@@ -318,16 +323,12 @@ void handleAccountRecovery(
 
         while (1)
         {
-            if (!readPassword("Enter new password (min 6 chars): ", newPassword, sizeof(newPassword)))
+            if (!readStrongPassword("Enter your new password: ", newPassword, sizeof(newPassword)))
             {
                 printf("\nPassword change cancelled.\n");
                 return;
             }
-            if (strlen(newPassword) < 6)
-            {
-                printf("Password must be at least 6 characters.\n");
-                continue;
-            }
+            
             if (!readPassword("Confirm new password: ", confirmPassword, sizeof(confirmPassword)))
             {
                 printf("\nPassword change cancelled.\n");
@@ -365,5 +366,80 @@ void handleAccountRecovery(
     else
     {
         printf("\nAccount recovery interrupted.\n");
+    }
+}
+
+
+void changePassword(int userId)
+{
+    char currentPassword[128];
+    char newPassword[128];
+    char confirmPassword[128];
+    char storedHash[128];
+
+    int result;
+
+    result = getUserPasswordHashById(
+        userId,
+        storedHash,
+        sizeof(storedHash));
+
+    if (result != 1)
+    {
+        printf("\nError: Could not retrieve account credentials.\n");
+        return;
+    }
+
+    printf("\n========== CHANGE PASSWORD ==========\n");
+
+    if (!readPassword(
+            "Enter your current password: ",
+            currentPassword,
+            sizeof(currentPassword)))
+    {
+        return;
+    }
+
+    if (!verifySecret(currentPassword, storedHash))
+    {
+        printf("\nIncorrect current password.\n");
+        return;
+    }
+
+    if (!readStrongPassword(
+            "Enter your new password: ",
+            newPassword,
+            sizeof(newPassword)))
+    {
+        return;
+    }
+
+    if (strcmp(currentPassword, newPassword) == 0)
+    {
+        printf("\nNew password must be different from the current password.\n");
+        return;
+    }
+
+    if (!readPassword(
+            "Confirm your new password: ",
+            confirmPassword,
+            sizeof(confirmPassword)))
+    {
+        return;
+    }
+
+    if (strcmp(newPassword, confirmPassword) != 0)
+    {
+        printf("\nPasswords do not match.\n");
+        return;
+    }
+
+    if (updateUserPassword(userId, newPassword))
+    {
+        printf("\nPassword changed successfully!\n");
+    }
+    else
+    {
+        printf("\nError: Could not update your password.\n");
     }
 }

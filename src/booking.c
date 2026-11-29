@@ -3,6 +3,7 @@
 #include <string.h>
 
 /* External helpers */
+void changePassword(int userId);
 int readString(const char *prompt, char *output, int size);
 int readInteger(const char *prompt, int min, int max);
 int splitPipeLine(char *line, char *fields[], int maxFields);
@@ -51,11 +52,14 @@ static int isValidPhoneSimple(const char *phone)
 {
     int i = 0;
     int digits = 0;
-    if (phone == NULL) return 0;
-    if (phone[0] == '+') i++;
+    if (phone == NULL)
+        return 0;
+    if (phone[0] == '+')
+        i++;
     for (; phone[i] != '\0'; i++)
     {
-        if (phone[i] < '0' || phone[i] > '9') return 0;
+        if (phone[i] < '0' || phone[i] > '9')
+            return 0;
         digits++;
     }
     return digits >= 7 && digits <= 15;
@@ -223,15 +227,24 @@ int getBookingById(
         int id;
         if (splitPipeLine(line, fields, 10) == 10 && parseBookingId(fields[0], &id) && id == targetId)
         {
-            if (customerId) *customerId = atoi(fields[1]);
-            if (tripId) *tripId = atoi(fields[2]);
-            if (seatNo && strlen(fields[3]) < seatSize) strcpy(seatNo, fields[3]);
-            if (passengerName && strlen(fields[4]) < nameSize) strcpy(passengerName, fields[4]);
-            if (passengerPhone && strlen(fields[5]) < phoneSize) strcpy(passengerPhone, fields[5]);
-            if (passengerAge) *passengerAge = atoi(fields[6]);
-            if (totalFare) *totalFare = atof(fields[7]);
-            if (status && strlen(fields[8]) < statusSize) strcpy(status, fields[8]);
-            if (bookingDate && strlen(fields[9]) < dateSize) strcpy(bookingDate, fields[9]);
+            if (customerId)
+                *customerId = atoi(fields[1]);
+            if (tripId)
+                *tripId = atoi(fields[2]);
+            if (seatNo && strlen(fields[3]) < seatSize)
+                strcpy(seatNo, fields[3]);
+            if (passengerName && strlen(fields[4]) < nameSize)
+                strcpy(passengerName, fields[4]);
+            if (passengerPhone && strlen(fields[5]) < phoneSize)
+                strcpy(passengerPhone, fields[5]);
+            if (passengerAge)
+                *passengerAge = atoi(fields[6]);
+            if (totalFare)
+                *totalFare = atof(fields[7]);
+            if (status && strlen(fields[8]) < statusSize)
+                strcpy(status, fields[8]);
+            if (bookingDate && strlen(fields[9]) < dateSize)
+                strcpy(bookingDate, fields[9]);
 
             fclose(fp);
             return 1;
@@ -251,8 +264,13 @@ static int updateBookingStatus(int bookingId, const char *newStatus)
 
     if (fp == NULL || tmp == NULL)
     {
-        if (fp) fclose(fp);
-        if (tmp) { fclose(tmp); remove("database/bookings.tmp"); }
+        if (fp)
+            fclose(fp);
+        if (tmp)
+        {
+            fclose(tmp);
+            remove("database/bookings.tmp");
+        }
         return 0;
     }
 
@@ -356,7 +374,8 @@ void createBookingWorkflow(int actorUserId)
         {
             if (!readString("Enter seat number (e.g., A1): ", seatInput, sizeof(seatInput)))
             {
-                if (feof(stdin)) goto cleanup_pending;
+                if (feof(stdin))
+                    goto cleanup_pending;
                 continue;
             }
             seatIdx = seatLabelToIndex(seatInput, totalSeats);
@@ -378,7 +397,8 @@ void createBookingWorkflow(int actorUserId)
         {
             if (!readString("Enter passenger name: ", passengerName, sizeof(passengerName)))
             {
-                if (feof(stdin)) goto cleanup_pending;
+                if (feof(stdin))
+                    goto cleanup_pending;
                 continue;
             }
             if (strchr(passengerName, '|') != NULL)
@@ -393,7 +413,8 @@ void createBookingWorkflow(int actorUserId)
         {
             if (!readString("Enter passenger phone (7-15 digits): ", passengerPhone, sizeof(passengerPhone)))
             {
-                if (feof(stdin)) goto cleanup_pending;
+                if (feof(stdin))
+                    goto cleanup_pending;
                 continue;
             }
             if (!isValidPhoneSimple(passengerPhone))
@@ -722,16 +743,17 @@ void customerDashboard(int customerId, const char *name)
         printf("4. View My Booking History\n");
         printf("5. View Electronic Ticket\n");
         printf("6. Cancel Booking & View Refund Info\n");
-        printf("7. Logout\n");
+        printf("7. Change Password\n");
+        printf("8. Logout\n");
         printf("=============================================\n");
 
-        choice = readInteger("Enter your choice: ", 1, 7);
-        if (choice == -1 || choice == 7)
+        choice = readInteger("Enter your choice: ", 1, 8);
+
+        if (choice == -1 || choice == 8)
         {
             printf("Logging out...\n");
             return;
         }
-
         switch (choice)
         {
         case 1:
@@ -751,6 +773,9 @@ void customerDashboard(int customerId, const char *name)
             break;
         case 6:
             cancelBookingWorkflow(customerId, 0);
+            break;
+        case 7:
+            changePassword(customerId);
             break;
         }
     }

@@ -2,10 +2,11 @@
 #include <string.h>
 
 /* External helpers */
+void changePassword(int userId);
+int readStrongPassword(const char *prompt, char *output, int size);
 int readPassword(const char *prompt, char *output, int size);
 int readString(const char *prompt, char *output, int size);
 int readInteger(const char *prompt, int min, int max);
-
 
 int userExistsByIdAndRole(int targetId, const char *requiredRole);
 int getUserById(
@@ -72,17 +73,27 @@ static void createStaffAccount(int adminId)
     if (roleChoice <= 0)
         return;
 
-    if (roleChoice == 1) role = "DRIVER";
-    else if (roleChoice == 2) role = "OPERATOR";
-    else role = "BOOKING_AGENT";
+    if (roleChoice == 1)
+        role = "DRIVER";
+    else if (roleChoice == 2)
+        role = "OPERATOR";
+    else
+        role = "BOOKING_AGENT";
 
-    if (!readString("Enter full name: ", name, sizeof(name))) return;
-    if (!readString("Enter email: ", email, sizeof(email))) return;
-    if (!readPassword("Enter password (min 6 chars): ", password, sizeof(password))) return;
-    if (!readString("Enter phone (7-15 digits): ", phone, sizeof(phone))) return;
-    if (!readString("Security Q1 - Who is your best friend? ", bestFriend, sizeof(bestFriend))) return;
-    if (!readString("Security Q2 - What is your hobby? ", hobby, sizeof(hobby))) return;
-    if (!readString("Security Q3 - What is your favourite colour? ", favouriteColor, sizeof(favouriteColor))) return;
+    if (!readString("Enter full name: ", name, sizeof(name)))
+        return;
+    if (!readString("Enter email: ", email, sizeof(email)))
+        return;
+    if (!readStrongPassword("Enter a strong password: ", password, sizeof(password)))
+        return;
+    if (!readString("Enter phone (7-15 digits): ", phone, sizeof(phone)))
+        return;
+    if (!readString("Security Q1 - Who is your best friend? ", bestFriend, sizeof(bestFriend)))
+        return;
+    if (!readString("Security Q2 - What is your hobby? ", hobby, sizeof(hobby)))
+        return;
+    if (!readString("Security Q3 - What is your favourite colour? ", favouriteColor, sizeof(favouriteColor)))
+        return;
 
     newId = saveUser(name, email, password, phone, role, "ACTIVE", bestFriend, hobby, favouriteColor);
     if (newId > 0)
@@ -91,7 +102,7 @@ static void createStaffAccount(int adminId)
     }
     else
     {
-        printf("\nFailed to create account. Check email uniqueness, phone format, and password length.\n");
+        printf("\nFailed to create account. Check email uniqueness, phone format, and password requirements.\n");
     }
 }
 
@@ -153,9 +164,15 @@ static void manageUsersMenu(int adminId)
 
         switch (choice)
         {
-        case 1: listAllUsers(); break;
-        case 2: createStaffAccount(adminId); break;
-        case 3: toggleUserBlockStatus(adminId); break;
+        case 1:
+            listAllUsers();
+            break;
+        case 2:
+            createStaffAccount(adminId);
+            break;
+        case 3:
+            toggleUserBlockStatus(adminId);
+            break;
         }
     }
 }
@@ -168,14 +185,23 @@ static void manageBusesMenu(void)
         printf("\n========== BUS MANAGEMENT ==========\n");
         printf("1. List Buses\n2. Add Bus\n3. Edit Bus\n4. Delete Bus\n5. Back\n");
         choice = readInteger("Enter choice: ", 1, 5);
-        if (choice == -1 || choice == 5) return;
+        if (choice == -1 || choice == 5)
+            return;
 
         switch (choice)
         {
-        case 1: listBuses(); break;
-        case 2: addBus(); break;
-        case 3: editBus(); break;
-        case 4: deleteBus(); break;
+        case 1:
+            listBuses();
+            break;
+        case 2:
+            addBus();
+            break;
+        case 3:
+            editBus();
+            break;
+        case 4:
+            deleteBus();
+            break;
         }
     }
 }
@@ -188,14 +214,23 @@ static void manageRoutesMenu(void)
         printf("\n========== ROUTE MANAGEMENT ==========\n");
         printf("1. List Routes\n2. Add Route\n3. Edit Route\n4. Delete Route\n5. Back\n");
         choice = readInteger("Enter choice: ", 1, 5);
-        if (choice == -1 || choice == 5) return;
+        if (choice == -1 || choice == 5)
+            return;
 
         switch (choice)
         {
-        case 1: listRoutes(); break;
-        case 2: addRoute(); break;
-        case 3: editRoute(); break;
-        case 4: deleteRoute(); break;
+        case 1:
+            listRoutes();
+            break;
+        case 2:
+            addRoute();
+            break;
+        case 3:
+            editRoute();
+            break;
+        case 4:
+            deleteRoute();
+            break;
         }
     }
 }
@@ -208,14 +243,23 @@ static void manageTripsMenu(void)
         printf("\n========== TRIP MANAGEMENT ==========\n");
         printf("1. List All Trips\n2. Create Trip\n3. Manage Trip Schedule\n4. Delete Trip\n5. Back\n");
         choice = readInteger("Enter choice: ", 1, 5);
-        if (choice == -1 || choice == 5) return;
+        if (choice == -1 || choice == 5)
+            return;
 
         switch (choice)
         {
-        case 1: listAllTrips(); break;
-        case 2: createTrip(); break;
-        case 3: manageTripSchedule(); break;
-        case 4: deleteTrip(); break;
+        case 1:
+            listAllTrips();
+            break;
+        case 2:
+            createTrip();
+            break;
+        case 3:
+            manageTripSchedule();
+            break;
+        case 4:
+            deleteTrip();
+            break;
         }
     }
 }
@@ -283,26 +327,46 @@ void adminDashboard(int adminId, const char *name)
         printf("6. Cancel a Booking\n");
         printf("7. Monitor Payments\n");
         printf("8. System Information & Reports\n");
-        printf("9. Logout\n");
+        printf("9. Change Password\n");
+        printf("10. Logout\n");
         printf("==========================================\n");
 
-        choice = readInteger("Enter your choice: ", 1, 9);
-        if (choice == -1 || choice == 9)
+        choice = readInteger("Enter your choice: ", 1, 10);
+
+        if (choice == -1 || choice == 10)
         {
             printf("Logging out...\n");
             return;
         }
-
         switch (choice)
         {
-        case 1: manageUsersMenu(adminId); break;
-        case 2: manageBusesMenu(); break;
-        case 3: manageRoutesMenu(); break;
-        case 4: manageTripsMenu(); break;
-        case 5: listAllBookings(); break;
-        case 6: cancelBookingWorkflow(adminId, 1); break;
-        case 7: listAllPayments(); break;
-        case 8: generateSystemReport(); break;
+        case 1:
+            manageUsersMenu(adminId);
+            break;
+        case 2:
+            manageBusesMenu();
+            break;
+        case 3:
+            manageRoutesMenu();
+            break;
+        case 4:
+            manageTripsMenu();
+            break;
+        case 5:
+            listAllBookings();
+            break;
+        case 6:
+            cancelBookingWorkflow(adminId, 1);
+            break;
+        case 7:
+            listAllPayments();
+            break;
+        case 8:
+            generateSystemReport();
+            break;
+        case 9:
+            changePassword(adminId);
+            break;
         }
     }
 }

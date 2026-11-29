@@ -1,6 +1,7 @@
 #include <stdio.h>
 
 /* External helpers */
+void changePassword(int userId);
 int readInteger(const char *prompt, int min, int max);
 int userExistsByIdAndRole(int targetId, const char *requiredRole);
 void searchTrips(void);
@@ -77,16 +78,17 @@ void bookingAgentDashboard(int agentId, const char *name)
         printf("4. View All Bookings\n");
         printf("5. View / Print Ticket\n");
         printf("6. Assist with Booking Cancellation\n");
-        printf("7. Logout\n");
+        printf("7. Change Password\n");
+        printf("8. Logout\n");
         printf("==================================================\n");
 
-        choice = readInteger("Enter your choice: ", 1, 7);
-        if (choice == -1 || choice == 7)
+        choice = readInteger("Enter your choice: ", 1, 8);
+
+        if (choice == -1 || choice == 8)
         {
             printf("Logging out...\n");
             return;
         }
-
         switch (choice)
         {
         case 1:
@@ -106,6 +108,9 @@ void bookingAgentDashboard(int agentId, const char *name)
             break;
         case 6:
             cancelBookingWorkflow(agentId, 1);
+            break;
+        case 7:
+            changePassword(agentId);
             break;
         }
     }

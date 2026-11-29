@@ -2,6 +2,7 @@
 #include <string.h>
 #include <stdlib.h>
 
+int readStrongPassword(const char *prompt, char *output, int size);
 int readPassword(const char *prompt, char *output, int size);
 int verifySecret(const char *secret, const char *storedHash);
 
@@ -83,7 +84,7 @@ void registerCustomer(void)
     if (!readRegistrationField("Enter your email: ", email, sizeof(email)))
         return;
 
-    if (!readPassword("Enter your password (min 6 chars): ", password, sizeof(password)))
+    if (!readStrongPassword("Enter a strong password: ", password, sizeof(password)))
     return;
 
     if (!readRegistrationField("Enter your phone: ", phone, sizeof(phone)))

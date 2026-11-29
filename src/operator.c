@@ -2,6 +2,7 @@
 #include <string.h>
 
 /* External helpers */
+void changePassword(int userId);
 int readInteger(const char *prompt, int min, int max);
 int splitCsvLine(char *line, char *fields[], int maxFields);
 int userExistsByIdAndRole(int targetId, const char *requiredRole);
@@ -28,10 +29,14 @@ static void viewOperationalSummary(void)
             if (splitCsvLine(line, fields, 9) == 9)
             {
                 totalTrips++;
-                if (strcmp(fields[8], "SCHEDULED") == 0) scheduled++;
-                else if (strcmp(fields[8], "IN_TRANSIT") == 0) inTransit++;
-                else if (strcmp(fields[8], "COMPLETED") == 0) completed++;
-                else if (strcmp(fields[8], "DELAYED") == 0) delayed++;
+                if (strcmp(fields[8], "SCHEDULED") == 0)
+                    scheduled++;
+                else if (strcmp(fields[8], "IN_TRANSIT") == 0)
+                    inTransit++;
+                else if (strcmp(fields[8], "COMPLETED") == 0)
+                    completed++;
+                else if (strcmp(fields[8], "DELAYED") == 0)
+                    delayed++;
             }
         }
         fclose(fp);
@@ -66,16 +71,17 @@ void operatorDashboard(int operatorId, const char *name)
         printf("5. View Routes\n");
         printf("6. View Passenger List for a Trip\n");
         printf("7. View Operational Summary\n");
-        printf("8. Logout\n");
+        printf("8. Change Password\n");
+        printf("9. Logout\n");
         printf("=============================================\n");
 
-        choice = readInteger("Enter your choice: ", 1, 8);
-        if (choice == -1 || choice == 8)
+        choice = readInteger("Enter your choice: ", 1, 9);
+
+        if (choice == -1 || choice == 9)
         {
             printf("Logging out...\n");
             return;
         }
-
         switch (choice)
         {
         case 1:
@@ -104,6 +110,9 @@ void operatorDashboard(int operatorId, const char *name)
         }
         case 7:
             viewOperationalSummary();
+            break;
+        case 8:
+            changePassword(operatorId);
             break;
         }
     }
