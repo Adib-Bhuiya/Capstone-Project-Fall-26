@@ -1,6 +1,8 @@
 #include <stdio.h>
 
 /* External helpers */
+void reviewBookingRequests(void);
+void listAllBookings(void);
 void changePassword(int userId);
 int readInteger(const char *prompt, int min, int max);
 int userExistsByIdAndRole(int targetId, const char *requiredRole);
@@ -30,7 +32,7 @@ int getBusById(
     char *busType,
     size_t busTypeSize);
 int displaySeatMap(int tripId, int totalSeats);
-void createBookingWorkflow(int actorUserId);
+void createBookingWorkflow(int actorUserId, int isCustomer);
 void listAllBookings(void);
 void viewTicketWorkflow(int actorUserId, int isStaff);
 void cancelBookingWorkflow(int actorUserId, int isStaff);
@@ -75,16 +77,17 @@ void bookingAgentDashboard(int agentId, const char *name)
         printf("1. Search Trips for Walk-in Passenger\n");
         printf("2. View Available Seats for a Trip\n");
         printf("3. Create Booking & Process Payment (Issue Ticket)\n");
-        printf("4. View All Bookings\n");
-        printf("5. View / Print Ticket\n");
-        printf("6. Assist with Booking Cancellation\n");
-        printf("7. Change Password\n");
-        printf("8. Logout\n");
+        printf("4. Review Customer Booking Requests\n");
+        printf("5. View All Bookings\n");
+        printf("6. View / Print Ticket\n");
+        printf("7. Assist with Booking Cancellation\n");
+        printf("8. Change Password\n");
+        printf("9. Logout\n");
         printf("==================================================\n");
 
-        choice = readInteger("Enter your choice: ", 1, 8);
+        choice = readInteger("Enter your choice: ", 1, 9);
 
-        if (choice == -1 || choice == 8)
+        if (choice == -1 || choice == 9)
         {
             printf("Logging out...\n");
             return;
@@ -98,18 +101,21 @@ void bookingAgentDashboard(int agentId, const char *name)
             viewSeatsForTrip();
             break;
         case 3:
-            createBookingWorkflow(agentId);
+            createBookingWorkflow(agentId, 0);
             break;
         case 4:
-            listAllBookings();
+            reviewBookingRequests();
             break;
         case 5:
-            viewTicketWorkflow(agentId, 1);
+            listAllBookings();
             break;
         case 6:
-            cancelBookingWorkflow(agentId, 1);
+            viewTicketWorkflow(agentId, 1);
             break;
         case 7:
+            cancelBookingWorkflow(agentId, 1);
+            break;
+        case 8:
             changePassword(agentId);
             break;
         }

@@ -145,7 +145,9 @@ int isSeatOccupied(int tripId, const char *seatNo)
         if (splitPipeLine(line, fields, 10) == 10 && atoi(fields[2]) == tripId)
         {
             if (strcmp(fields[3], seatNo) == 0 &&
-                (strcmp(fields[8], "PENDING") == 0 || strcmp(fields[8], "CONFIRMED") == 0))
+                (strcmp(fields[8], "PENDING") == 0 ||
+                 strcmp(fields[8], "PENDING_APPROVAL") == 0 ||
+                 strcmp(fields[8], "CONFIRMED") == 0))
             {
                 fclose(fp);
                 return 1;
@@ -304,8 +306,156 @@ static int updateBookingStatus(int bookingId, const char *newStatus)
     return 1;
 }
 
+
+void reviewBookingRequests(void)
+{
+    FILE *fp;
+    char line[512];
+    int count = 0;
+    int bookingId;
+    int customerId, tripId, passengerAge;
+    char seatNo[10], passengerName[100];
+    char passengerPhone[20], status[20], bookingDate[20];
+    double fare;
+    int action;
+
+    fp = fopen("database/bookings.csv", "r");
+
+    if (fp == NULL)
+    {
+        printf("Error: Could not open bookings database.\n");
+        return;
+    }
+
+    printf("\n========== PENDING BOOKING REQUESTS ==========\n");
+    printf("%-8s | %-8s | %-8s | %-6s | %-20s | %-10s\n",
+           "BK_ID", "CUSTOMER", "TRIP", "SEAT", "PASSENGER", "FARE");
+    printf("-----------------------------------------------------------------------\n");
+
+    while (fgets(line, sizeof(line), fp) != NULL)
+    {
+        char *fields[10];
+
+        if (splitPipeLine(line, fields, 10) == 10 &&
+            strcmp(fields[8], "PENDING_APPROVAL") == 0)
+        {
+            printf("%-8s | %-8s | %-8s | %-6s | %-20.20s | %-10s\n",
+                   fields[0], fields[1], fields[2],
+                   fields[3], fields[4], fields[7]);
+            count++;
+        }
+    }
+
+    fclose(fp);
+
+    if (count == 0)
+    {
+        printf("No pending booking requests.\n");
+        return;
+    }
+
+    bookingId = readInteger(
+        "\nEnter Booking ID to review (0 to go back): ",
+        0, 2147483647);
+
+    if (bookingId <= 0)
+        return;
+
+    if (getBookingById(
+            bookingId,
+            &customerId, &tripId,
+            seatNo, sizeof(seatNo),
+            passengerName, sizeof(passengerName),
+            passengerPhone, sizeof(passengerPhone),
+            &passengerAge, &fare,
+            status, sizeof(status),
+            bookingDate, sizeof(bookingDate)) != 1)
+    {
+        printf("Booking not found.\n");
+        return;
+    }
+
+    if (strcmp(status, "PENDING_APPROVAL") != 0)
+    {
+        printf("This booking is not awaiting approval.\n");
+        return;
+    }
+
+    printf("\n========== BOOKING REQUEST DETAILS ==========\n");
+    printf("Booking ID     : %d\n", bookingId);
+    printf("Customer ID    : %d\n", customerId);
+    printf("Trip ID        : %d\n", tripId);
+    printf("Seat           : %s\n", seatNo);
+    printf("Passenger      : %s\n", passengerName);
+    printf("Phone          : %s\n", passengerPhone);
+    printf("Age            : %d\n", passengerAge);
+    printf("Fare           : %.2f\n", fare);
+    printf("Request Date   : %s\n", bookingDate);
+    printf("Status         : %s\n", status);
+    printf("=============================================\n");
+
+    printf("\n1. Approve Booking (Payment Received)\n");
+    printf("2. Reject Booking\n");
+    printf("0. Go Back\n");
+
+    action = readInteger("Choose an action: ", 0, 2);
+
+    if (action == 0)
+        return;
+
+    if (action == 2)
+    {
+        if (updateBookingStatus(bookingId, "REJECTED"))
+        {
+            printf("\nBooking request rejected successfully.\n");
+            printf("The reserved seat is now available.\n");
+        }
+        else
+        {
+            printf("Error: Could not reject booking request.\n");
+        }
+        return;
+    }
+
+    printf("\nConfirm that you have physically received %.2f in cash.\n", fare);
+    action = readInteger("1. Yes, payment received  2. No, payment not received: ", 1, 2);
+
+    if (action != 1)
+    {
+        printf("\nBooking remains pending. No payment was recorded.\n");
+        return;
+    }
+
+    if (savePaymentRecord(bookingId, fare, "CASH", "PAID") <= 0)
+    {
+        printf("Error: Could not save payment record.\n");
+        return;
+    }
+
+    if (!updateBookingStatus(bookingId, "CONFIRMED"))
+    {
+        printf("Error: Payment recorded, but booking confirmation failed.\n");
+        printf("Please check the payment and booking records before retrying.\n");
+        return;
+    }
+
+    if (issueTicket(bookingId) <= 0)
+    {
+        printf("Booking confirmed and payment recorded, but ticket issuance failed.\n");
+        printf("Please investigate ticket issuance before retrying.\n");
+        return;
+    }
+
+    printf("\nBooking approved successfully!\n");
+    printf("Payment received: %.2f\n", fare);
+    printf("Payment method: CASH\n");
+    printf("Booking status: CONFIRMED\n");
+    printf("Electronic ticket issued successfully.\n");
+}
+
+
 /* Shared booking + payment + ticket workflow for CUSTOMER and BOOKING_AGENT */
-void createBookingWorkflow(int actorUserId)
+void createBookingWorkflow(int actorUserId, int isCustomer)
 {
     int tripId, busId, routeId, driverId;
     char date[20], depTime[10], arrTime[10], tripStatus[20];
@@ -437,10 +587,12 @@ void createBookingWorkflow(int actorUserId)
         if (fp == NULL)
             goto cleanup_pending;
 
-        if (fprintf(fp, "%d|%d|%d|%s|%s|%s|%d|%.2f|PENDING|%s\n",
+        if (fprintf(fp, "%d|%d|%d|%s|%s|%s|%d|%.2f|%s|%s\n",
                     bId, actorUserId, tripId, seatLabel,
                     passengerName, passengerPhone, passengerAge,
-                    tripFare, today) < 0)
+                    tripFare,
+                    isCustomer ? "PENDING_APPROVAL" : "PENDING",
+                    today) < 0)
         {
             fclose(fp);
             goto cleanup_pending;
@@ -448,7 +600,26 @@ void createBookingWorkflow(int actorUserId)
         fclose(fp);
 
         bookingIds[createdCount++] = bId;
-        printf("Seat %s reserved (Booking ID: %d, Status: PENDING).\n", seatLabel, bId);
+        printf("Seat %s reserved (Booking ID: %d, Status: %s).\n",
+               seatLabel, bId,
+               isCustomer ? "PENDING_APPROVAL" : "PENDING");
+    }
+
+    if (isCustomer)
+    {
+        printf("\n============================================\n");
+        printf("       BOOKING REQUEST SUBMITTED!\n");
+        printf("============================================\n");
+        printf("Total booking requests: %d\n", createdCount);
+        printf("Total amount due: %.2f\n", tripFare * createdCount);
+        printf("\nYour booking request(s) are pending approval.\n");
+        printf("Please visit your nearest Booking Agent\n");
+        printf("and pay the required amount to complete\n");
+        printf("your booking.\n");
+        printf("\nYour ticket will be issued after payment\n");
+        printf("verification and approval by the agent.\n");
+        printf("============================================\n");
+        return;
     }
 
     if (processPaymentSession(tripFare * createdCount, paymentMethod, sizeof(paymentMethod)))
@@ -763,7 +934,7 @@ void customerDashboard(int customerId, const char *name)
             listAllTrips();
             break;
         case 3:
-            createBookingWorkflow(customerId);
+            createBookingWorkflow(customerId, 1);
             break;
         case 4:
             listBookingsForCustomer(customerId);
