@@ -4,6 +4,15 @@
 #include <string.h>
 #include <time.h>
 
+void openWebsite(void)
+{
+#ifdef _WIN32
+    system("start \"\" \"https://transport-booking-system-ifuz.vercel.app/\"");
+#else
+    system("xdg-open \"https://transport-booking-system-ifuz.vercel.app/\"");
+#endif
+}
+
 /* Function prototypes */
 void registerCustomer(void);
 int loginUser(int *loggedInId, char *loggedInRole, size_t roleSize, char *loggedInName, size_t nameSize);
@@ -22,7 +31,7 @@ static void showMainMenu(void)
     printf("\n========== MAIN MENU ==========\n");
     printf("1. Login\n");
     printf("2. Register (Customer)\n");
-    printf("3. GUI (Coming Soon)\n");
+    printf("3. GUI\n");
     printf("4. Exit\n");
     printf("===============================\n");
 }
@@ -100,7 +109,7 @@ int main(void)
             break;
 
         case 3:
-            printf("\nGUI functionality will be available soon!\n");
+            openWebsite();
             break;
 
         case 4:
