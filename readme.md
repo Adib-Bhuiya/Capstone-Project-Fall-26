@@ -1,6 +1,10 @@
 # Transport Booking System
 
-A modular Command-Line Interface (CLI) **Transport Booking System** implemented in **C99** using pipe-delimited text files (`.txt`) for persistent storage.
+A Transport Booking System made by Group - 07
+
+Md. Hadiuzzaman Bhuiyan (Adib)    253-35-061
+Nafis Al Nafi                     252-35-536
+Md. Rakibul Islam                 253-35-263
 
 ## Features
 
@@ -68,7 +72,8 @@ Capstone Project/
 Compile all C99 source files with strict warnings enabled:
 
 ```bash
-gcc -std=c99 -Wall -Wextra -pedantic main.c src/*.c -o main
+gcc -std=c99 -Wall -Wextra -pedantic main.c src/*.c -o main -lssl -lcrypto
+./main
 ```
 
 Run the application:
